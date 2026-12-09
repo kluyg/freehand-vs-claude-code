@@ -24,6 +24,7 @@ OUT = ROOT / "results"
 # List prices for claude-fable-5-2 in USD per token, as used by both harnesses' own meters.
 PRICE = {"input": 8e-6, "cache_write": 10e-6, "cache_read": 0.2e-6, "output": 40e-6}
 CACHE_TTL_S = 300          # the prompt cache entry both harnesses write lasts five minutes
+LONG_GAP_S = 120           # intervals between model calls longer than this count as "waiting on a command"
 TASKS = {"task-1-usage-lock": "Task 1", "task-2-stale-consumer-delete": "Task 2"}
 
 
@@ -162,6 +163,9 @@ def read_run(task, run):
         "waits_over_5min": sum(1 for c in calls if c["after_long_gap"]),
         "cache_misses_after_wait": len(misses),
         "cache_miss_usd": round(sum(c["write"] for c in misses) * PRICE["cache_write"], 4),
+        # What the same tokens would have cost had those calls read them from the cache instead.
+        "cache_miss_as_hit_usd": round(sum(c["write"] for c in misses) * PRICE["cache_read"], 4),
+        "long_gap_min": round(sum(c["gap_s"] for c in calls if c["gap_s"] > LONG_GAP_S) / 60, 2),
         "longest_wait_s": round(max((c["gap_s"] for c in calls), default=0)),
         "context_edits": ctx_edits, "blocked_connections": denied,
         "tests_added": len(grade.get("tests_added") or []),
@@ -233,20 +237,36 @@ def main():
                       f"| {sum(r['wall_min'] for r in g):.1f} | {sum(r['cost_exact_usd'] for r in g):.2f} "
                       f"| {min(r['wall_min'] for r in g)} to {max(r['wall_min'] for r in g)} |")
     md += ["", "## Both tasks combined", "",
-           "| Harness | Resolved | Total time (min) | Total cost ($) | Waits > 5 min | Cache misses after a wait | Cost of those misses ($) | Cost without them ($) |",
+           "| Harness | Resolved | Total time (min) | Total cost ($) | Waits > 5 min | Cache misses after a wait | Cost of those rewrites ($) | Cost had those calls hit the cache ($) |",
            "|---|---|---|---|---|---|---|---|"]
     totals = {}
     for h in ("freehand", "claude"):
         g = [r for r in rows if r["harness"] == h]
         t = {"time": sum(r["wall_min"] for r in g), "cost": sum(r["cost_exact_usd"] for r in g),
-             "miss": sum(r["cache_miss_usd"] for r in g)}
+             "miss": sum(r["cache_miss_usd"] for r in g), "as_hit": sum(r["cache_miss_as_hit_usd"] for r in g),
+             "calls": sum(r["model_calls"] for r in g), "long_gap": sum(r["long_gap_min"] for r in g)}
+        t["if_hit"] = t["cost"] - t["miss"] + t["as_hit"]
         totals[h] = t
         md.append(f"| {name[h]} | {sum(r['resolved'] for r in g)} of {len(g)} | {t['time']:.1f} | {t['cost']:.2f} "
                   f"| {sum(r['waits_over_5min'] for r in g)} | {sum(r['cache_misses_after_wait'] for r in g)} "
-                  f"| {t['miss']:.2f} | {t['cost'] - t['miss']:.2f} |")
+                  f"| {t['miss']:.2f} | {t['if_hit']:.2f} |")
     f, c = totals["freehand"], totals["claude"]
     md += ["", f"Freehand took {100 * (f['time'] / c['time'] - 1):.0f}% more wall time and cost "
-               f"{100 * (f['cost'] / c['cost'] - 1):.0f}% more than Claude Code across the 12 runs.", ""]
+               f"{100 * (f['cost'] / c['cost'] - 1):.0f}% more than Claude Code across the 12 runs.",
+           "",
+           f"Had the calls after long waits read the cache instead of rewriting it, Freehand would have cost "
+           f"{100 * (1 - f['if_hit'] / c['if_hit']):.0f}% less than Claude Code. That is arithmetic on the logs, not a run.",
+           "",
+           "## Where the time went", "",
+           f"A long gap is an interval of more than {LONG_GAP_S} seconds between two consecutive model calls: "
+           "in practice a command running, though a slow model response would count too.", "",
+           "| Harness | Total time (min) | In long gaps (min) | Everything else (min) | Model calls | Cost per call, had every wait hit the cache ($) |",
+           "|---|---|---|---|---|---|"]
+    for h in ("freehand", "claude"):
+        t = totals[h]
+        md.append(f"| {name[h]} | {t['time']:.1f} | {t['long_gap']:.1f} | {t['time'] - t['long_gap']:.1f} | {t['calls']} "
+                  f"| {t['if_hit'] / t['calls']:.3f} |")
+    md.append("")
     smoke = smoke_overhead()
     if smoke:
         md += ["## Fixed overhead per session", "",

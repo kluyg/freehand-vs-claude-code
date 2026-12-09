@@ -4,6 +4,7 @@
 #   bash /mnt/c/path/to/this/folder/go.sh smoke    # one trivial question per harness (cents)
 #   bash /mnt/c/path/to/this/folder/go.sh run      # the real trials
 #   bash /mnt/c/path/to/this/folder/go.sh report   # the results table
+#   bash /mnt/c/path/to/this/folder/go.sh waitcap  # follow-up: Freehand x3 with a 4 minute cap on waits in the prompt
 # It copies the kit to a folder of the same name in your WSL home (Linux filesystem, where Docker mounts behave), runs the step there,
 # and mirrors logs and results back next to this file so they can be read from Windows.
 set -uo pipefail
@@ -72,10 +73,15 @@ case "$step" in
     ./scripts/run_all.sh 2>&1 | tee "$DST/run.log"
     finish $?
     ;;
+  waitcap)
+    need_key
+    ./scripts/run_waitcap.sh 2>&1 | tee "$DST/waitcap.log"
+    finish $?
+    ;;
   report)
     python3 scripts/report.py 2>&1 | tee "$DST/report.log"
     finish $?
     ;;
   *)
-    echo "usage: go.sh setup|smoke|run|report"; finish 2 ;;
+    echo "usage: go.sh setup|smoke|run|report|waitcap"; finish 2 ;;
 esac

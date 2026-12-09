@@ -50,3 +50,10 @@ Same commands as task 1: `./scripts/build.sh`, `./scripts/verify.sh`, export a k
 The grading scripts here (`scripts/grade_in_container.sh`, `scripts/verify.sh`, `scripts/report.py`)
 are a later version than task 1's: they read the test name from `grader/heldout_name.txt`, count
 subtests, and retry flaky regression tests.
+
+## Follow-up: a 4 minute cap on waits
+
+`task/prompt_waitcap.md` is the same prompt plus one paragraph telling the model to keep any single
+wait under 4 minutes and poll a background job instead. `./scripts/run_waitcap.sh` runs Freehand three
+times with it (`go.sh waitcap` from the Windows side). Those runs are labelled `w1` to `w3` so the
+analysis keeps them apart from the original `r1` to `r3`.

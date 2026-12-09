@@ -25,8 +25,10 @@ Both harnesses fixed both bugs in every run. Freehand took 81% more wall time an
 | Total wall time, 6 runs | 160.9 min | **89.0 min** |
 | Total cost, 6 runs | $22.21 | **$19.18** |
 | Waits over 5 minutes between model calls | 7 | 1 |
-| Cost of the cache misses that followed them | $6.68 | $1.08 |
-| Total cost without those misses | **$15.54** | $18.10 |
+| Cost of the cache rewrites that followed them | $6.68 | $1.08 |
+| Total cost had those calls hit the cache instead | **$15.67** | $18.13 |
+| Time in gaps over 2 minutes between model calls | 97.7 min | 34.0 min |
+| Time outside those gaps | 63.2 min | 55.0 min |
 
 The cost gap comes from one mechanism. The prompt cache both harnesses write expires after five
 minutes. Freehand's model launched long test sweeps and slept through them, 7 to 14 minutes at a time.
