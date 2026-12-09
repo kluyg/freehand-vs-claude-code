@@ -1,0 +1,57 @@
+# One image for both harnesses and for grading, so every run starts from the same bytes.
+ARG GO_IMAGE=golang:1.26.11
+FROM ${GO_IMAGE}
+
+ARG AGENT_UID=1000
+ARG FREEHAND_VERSION
+ARG CLAUDE_CODE_VERSION
+ARG NATS_REPO
+ARG NATS_BASE
+ARG HISTORY_DEPTH=300
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      git ca-certificates curl python3 python3-venv nodejs npm ripgrep jq less procps \
+ && rm -rf /var/lib/apt/lists/*
+
+# Freehand, pinned, in its own virtualenv.
+RUN python3 -m venv /opt/freehand \
+ && /opt/freehand/bin/pip install --no-cache-dir "freehand-ai==${FREEHAND_VERSION}" \
+ && ln -s /opt/freehand/bin/freehand /usr/local/bin/freehand
+
+# Claude Code, pinned. Auto-update is turned off at run time.
+RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+
+# Claude Code refuses --dangerously-skip-permissions as root, so both harnesses run as this user.
+RUN useradd -m -u "${AGENT_UID}" -s /bin/bash agent \
+ && mkdir -p /work /out /task /grader \
+ && chown agent:agent /work /out
+USER agent
+ENV HOME=/home/agent \
+    GOPATH=/home/agent/go \
+    GOCACHE=/home/agent/.cache/go-build \
+    FREEHAND_HOME=/home/agent/.freehand
+
+# The task snapshot: history up to NATS_BASE only, no remote, so nothing after the bug exists in the image.
+# AGENTS.md is removed so both harnesses start with the same information: Claude Code and Freehand treat
+# repository instruction files differently (Freehand ignores them in headless runs of an untrusted folder).
+RUN git init -q /work/nats \
+ && cd /work/nats \
+ && git fetch -q --depth "${HISTORY_DEPTH}" "${NATS_REPO}" "${NATS_BASE}" \
+ && git checkout -q -b trial FETCH_HEAD \
+ && git config user.email "agent@example.invalid" \
+ && git config user.name "agent" \
+ && git rm -q --ignore-unmatch AGENTS.md CLAUDE.md \
+ && git commit -q --allow-empty -m "trial base: no agent instruction files" \
+ && git rev-parse HEAD > /home/agent/TRIAL_BASE
+
+# Dependencies and a warm build cache, so no run pays for the first compile and none needs the network for Go.
+RUN cd /work/nats \
+ && go mod download \
+ && go build ./... \
+ && go test -c -vet=off -o /dev/null ./server
+
+# From here on Go must not reach the network.
+ENV GOPROXY=off
+
+WORKDIR /work/nats

@@ -1,0 +1,31 @@
+{
+  "status": "graded",
+  "patch_mode": "full",
+  "heldout_passed": 3,
+  "heldout_runs": 3,
+  "heldout_ok": true,
+  "regression_passed": [
+    "TestJetStreamAccountUsageConcurrentStreams",
+    "TestJetStreamClusterAccountUsageAfterServerRemove",
+    "TestJetStreamClusterAccountUsageDrifts",
+    "TestJetStreamRemoteUsageUpdateLengthOverflow"
+  ],
+  "regression_failed": [],
+  "regression_ok": true,
+  "files_changed": [
+    "server/jetstream.go",
+    "server/jetstream_cluster_4_test.go"
+  ],
+  "source_files_changed": [
+    "server/jetstream.go"
+  ],
+  "test_files_changed": [
+    "server/jetstream_cluster_4_test.go"
+  ],
+  "tests_added": [
+    "TestJetStreamClusterPublishNotBlockedByJetStreamLock"
+  ],
+  "lines_added": 50,
+  "lines_removed": 3,
+  "resolved": true
+}

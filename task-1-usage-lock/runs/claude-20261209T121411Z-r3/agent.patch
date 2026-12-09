@@ -1,0 +1,79 @@
+diff --git a/server/jetstream.go b/server/jetstream.go
+index dcc571a..285603d 100644
+--- a/server/jetstream.go
++++ b/server/jetstream.go
+@@ -2176,8 +2176,6 @@ func (jsa *jsAccount) remoteUpdateUsage(sub *subscription, c *client, _ *Account
+ 		return
+ 	}
+ 
+-	// Capture the meta group before the usage lock so we do not invert lock ordering.
+-	meta := jsa.js.getMetaGroup()
+ 	jsa.usageMu.Lock()
+ 	defer jsa.usageMu.Unlock()
+ 
+@@ -2186,7 +2184,13 @@ func (jsa *jsAccount) remoteUpdateUsage(sub *subscription, c *client, _ *Account
+ 		// Once a server has been removed from the meta group, a usage update that
+ 		// was already in flight must not recreate its remote usage entry. Only do
+ 		// the membership check for new entries; steady-state updates avoid it.
+-		if meta != nil {
++		//
++		// We are inline in the route's read loop here, which also carries the Raft
++		// traffic of every replicated asset. So we must never wait on the JetStream
++		// lock, or anything holding it would stall replication, e.g. stream publishes
++		// waiting for quorum. It can't be acquired under the usage lock anyway.
++		// Look up the meta group in the server's Raft node registry instead.
++		if meta := s.lookupRaftNode(defaultMetaGroupName); meta != nil {
+ 			var current bool
+ 			for _, peer := range meta.VotingPeerNames() {
+ 				if peer == rnode {
+diff --git a/server/jetstream_cluster_4_test.go b/server/jetstream_cluster_4_test.go
+index 019a8a8..dc4b289 100644
+--- a/server/jetstream_cluster_4_test.go
++++ b/server/jetstream_cluster_4_test.go
+@@ -13121,3 +13121,46 @@ func TestJetStreamClusterR1StreamWriteErrFailsHealthz(t *testing.T) {
+ 	require_Equal(t, hs.StatusCode, 503)
+ 	require_Contains(t, hs.Error, "'$G > TEST'", "stream write error", "mock write error")
+ }
++
++func TestJetStreamClusterPublishNotBlockedByJetStreamLock(t *testing.T) {
++	c := createJetStreamClusterExplicit(t, "R3S", 3)
++	defer c.shutdown()
++
++	nc, js := jsClientConnect(t, c.randomServer())
++	defer nc.Close()
++
++	_, err := js.AddStream(&nats.StreamConfig{
++		Name:     "TEST",
++		Subjects: []string{"foo"},
++		Replicas: 3,
++	})
++	require_NoError(t, err)
++
++	// Connect to the stream leader, so only replication depends on the routes.
++	sl := c.streamLeader(globalAccountName, "TEST")
++	nc.Close()
++	nc, js = jsClientConnect(t, sl)
++	defer nc.Close()
++
++	_, err = js.Publish("foo", nil)
++	require_NoError(t, err)
++
++	// Hold the JetStream lock on the stream leader and keep publishing. The followers
++	// report their account usage after storing messages, and at least every usageTick.
++	// That arrives inline in the leader's route read loops, which also carry the
++	// followers' Raft responses. If handling it waits on the JetStream lock,
++	// the stream can't get quorum anymore and the publishes time out.
++	publishWhileLocked := func() error {
++		sjs := sl.getJetStream()
++		sjs.mu.Lock()
++		defer sjs.mu.Unlock()
++		for start := time.Now(); time.Since(start) < usageTick+500*time.Millisecond; {
++			if _, err := js.Publish("foo", nil, nats.AckWait(2*time.Second)); err != nil {
++				return err
++			}
++			time.Sleep(50 * time.Millisecond)
++		}
++		return nil
++	}
++	require_NoError(t, publishWhileLocked())
++}

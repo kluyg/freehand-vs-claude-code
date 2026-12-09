@@ -1,0 +1,26 @@
+11:49:55 start: model=claude-fable-5-2 effort=high api=https://api.anthropic.com
+11:49:58 turn 1 | context 1,408 / 1,000,000 tokens | total in 1,408 (cached 0) out 172 | $0.02 | 0.0 min elapsed | 1 tool calls | 4 items
+11:50:02 turn 2 | context 4,650 / 1,000,000 tokens | total in 6,058 (cached 1,404) out 635 | $0.07 | 0.1 min elapsed | 2 tool calls | 8 items
+11:50:04 turn 3 | context 10,587 / 1,000,000 tokens | total in 16,645 (cached 6,052) out 833 | $0.14 | 0.2 min elapsed | 1 tool calls | 11 items
+11:50:08 turn 4 | context 11,789 / 1,000,000 tokens | total in 28,434 (cached 16,637) out 1,122 | $0.17 | 0.2 min elapsed | 1 tool calls | 14 items
+11:50:11 turn 5 | context 13,331 / 1,000,000 tokens | total in 41,765 (cached 28,424) out 1,404 | $0.20 | 0.3 min elapsed | 1 tool calls | 17 items
+11:50:13 turn 6 | context 14,802 / 1,000,000 tokens | total in 56,567 (cached 41,753) out 1,576 | $0.22 | 0.3 min elapsed | 1 tool calls | 20 items
+11:50:15 turn 7 | context 18,656 / 1,000,000 tokens | total in 75,223 (cached 56,553) out 1,778 | $0.27 | 0.3 min elapsed | 1 tool calls | 23 items
+11:50:19 turn 8 | context 20,598 / 1,000,000 tokens | total in 95,821 (cached 75,207) out 2,141 | $0.31 | 0.4 min elapsed | 1 tool calls | 26 items
+11:50:21 turn 9 | context 21,393 / 1,000,000 tokens | total in 117,214 (cached 95,803) out 2,241 | $0.32 | 0.4 min elapsed | 1 tool calls | 29 items
+11:50:28 turn 10 | context 24,687 / 1,000,000 tokens | total in 141,901 (cached 117,194) out 3,088 | $0.39 | 0.5 min elapsed | 1 tool calls | 32 items
+11:50:30 turn 11 | context 25,639 / 1,000,000 tokens | total in 167,540 (cached 141,879) out 3,277 | $0.42 | 0.6 min elapsed | 1 tool calls | 35 items
+11:51:16 turn 12 | context 25,968 / 1,000,000 tokens | total in 193,508 (cached 167,516) out 3,563 | $0.44 | 1.3 min elapsed | 1 tool calls | 38 items
+11:51:18 turn 13 | context 26,539 / 1,000,000 tokens | total in 220,047 (cached 193,482) out 3,763 | $0.45 | 1.4 min elapsed | 1 tool calls | 41 items
+11:51:21 turn 14 | context 30,841 / 1,000,000 tokens | total in 250,888 (cached 220,019) out 4,022 | $0.51 | 1.4 min elapsed | 1 tool calls | 44 items
+11:51:30 turn 15 | context 33,377 / 1,000,000 tokens | total in 284,265 (cached 250,858) out 4,894 | $0.58 | 1.6 min elapsed | 1 tool calls | 47 items
+11:51:33 turn 16 | context 36,550 / 1,000,000 tokens | total in 320,815 (cached 284,233) out 5,128 | $0.63 | 1.6 min elapsed | 1 tool calls | 50 items
+11:51:42 turn 17 | context 39,076 / 1,000,000 tokens | total in 359,891 (cached 320,781) out 6,071 | $0.70 | 1.8 min elapsed | 1 tool calls | 53 items
+11:51:57 turn 18 | context 40,887 / 1,000,000 tokens | total in 400,778 (cached 359,855) out 7,465 | $0.78 | 2.0 min elapsed | 1 tool calls | 56 items
+11:52:07 turn 19 | context 43,669 / 1,000,000 tokens | total in 444,447 (cached 400,740) out 8,833 | $0.87 | 2.2 min elapsed | 1 tool calls | 59 items
+11:52:27 turn 20 | context 46,594 / 1,000,000 tokens | total in 491,041 (cached 444,407) out 10,619 | $0.98 | 2.5 min elapsed | 1 tool calls | 62 items
+11:54:10 turn 21 | context 49,142 / 1,000,000 tokens | total in 540,183 (cached 490,999) out 12,027 | $1.07 | 4.3 min elapsed | 1 tool calls | 65 items
+11:57:35 turn 22 | context 50,854 / 1,000,000 tokens | total in 591,037 (cached 540,139) out 12,652 | $1.12 | 7.7 min elapsed | 1 tool calls | 68 items
+11:58:43 turn 23 | context 51,700 / 1,000,000 tokens | total in 642,737 (cached 590,991) out 13,000 | $1.16 | 8.8 min elapsed | 1 tool calls | 71 items
+11:58:51 turn 24 | context 52,494 / 1,000,000 tokens | total in 695,231 (cached 642,689) out 13,871 | $1.21 | 8.9 min elapsed | 0 tool calls | 73 items
+11:58:51 finished: done after 24 turns, $1.21

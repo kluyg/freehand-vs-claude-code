@@ -1,0 +1,28 @@
+freehand-vs-claude-code
+Copyright (c) 2026 Mikhail Strebkov
+
+The kit scripts, Dockerfiles, analysis code and documentation in this repository
+are licensed under the MIT License (see LICENSE).
+
+The following files are derived from NATS Server (https://github.com/nats-io/nats-server),
+Copyright The NATS Authors, licensed under the Apache License, Version 2.0
+(see LICENSES/Apache-2.0.txt):
+
+  task-1-usage-lock/grader/zz_heldout_test.go
+      The regression test added in nats-server commit 2f74b65a24a740756a2fe53f1b059df1d9ebb437,
+      renamed and placed in its own file.
+  task-1-usage-lock/grader/reference_fix.patch
+      The source change from that commit, unmodified.
+  task-2-stale-consumer-delete/grader/zz_heldout_test.go
+      The regression test added in nats-server commit 09192f93d81d93d75819d96f523cb6d0efadc894,
+      renamed, placed in its own file, with longer waits and two retried snapshot calls
+      (described in the file header).
+  task-2-stale-consumer-delete/grader/reference_fix.patch
+      The source change from that commit, unmodified.
+  task-*/runs/*/agent.patch
+      Changes to NATS Server source and tests written by an AI model during the runs.
+
+Session logs under task-*/runs/ quote NATS Server source code as read by the model.
+
+The Freehand system prompt saved as task-*/runs/freehand-*/freehand-session/prompt.md
+comes from Microsoft Freehand (https://github.com/microsoft/FreeHand), MIT License.

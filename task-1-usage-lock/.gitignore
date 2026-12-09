@@ -1,0 +1,3 @@
+docker/allow.txt
+runs/_verify-*/
+runs/selftest-*/

@@ -1,0 +1,21 @@
+{
+ "provider": "anthropic",
+ "model": "claude-fable-5-2",
+ "reasoning_effort": "high",
+ "workdir": "/work/nats",
+ "auth": "auto",
+ "api_key_env": "ANTHROPIC_API_KEY",
+ "retry_budget_s": null,
+ "api_base": "https://api.anthropic.com",
+ "gateway": null,
+ "connection_id": "current",
+ "model_defaults": {
+  "reasoning_effort": "high",
+  "context_window": null,
+  "max_output_tokens": null,
+  "request_extra": null,
+  "service_tier": null
+ },
+ "context_window": 1000000,
+ "project_instructions": false
+}

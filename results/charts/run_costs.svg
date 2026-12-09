@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 472" font-family="ui-sans-serif,system-ui,sans-serif" role="img" aria-label="Cost of each run, with the part spent rewriting the prompt cache after waits over five minutes">
+<rect width="760" height="472" fill="white"/>
+<text x="16.0" y="22.0" font-size="14" fill="#191919" text-anchor="start" font-weight="600">Cost of every run (USD, lower is better)</text>
+<rect x="16" y="37" width="10" height="10" rx="2" fill="#257de0"/><text x="32.0" y="46.0" font-size="11" fill="#666666" text-anchor="start">Freehand</text><rect x="103.6" y="37" width="10" height="10" rx="2" fill="#f47230"/><text x="119.6" y="46.0" font-size="11" fill="#666666" text-anchor="start">Claude Code</text><rect x="209.8" y="37" width="10" height="10" rx="2" fill="#5a5a5a"/><text x="225.8" y="46.0" font-size="11" fill="#666666" text-anchor="start">of which: cache rewritten after a wait over 5 minutes</text>
+<line x1="190.0" y1="64" x2="190.0" y2="418" stroke="#e7e7e7"/>
+<text x="190.0" y="434.0" font-size="10" fill="#666666" text-anchor="middle">$0</text>
+<line x1="261.4" y1="64" x2="261.4" y2="418" stroke="#e7e7e7"/>
+<text x="261.4" y="434.0" font-size="10" fill="#666666" text-anchor="middle">$1</text>
+<line x1="332.9" y1="64" x2="332.9" y2="418" stroke="#e7e7e7"/>
+<text x="332.9" y="434.0" font-size="10" fill="#666666" text-anchor="middle">$2</text>
+<line x1="404.3" y1="64" x2="404.3" y2="418" stroke="#e7e7e7"/>
+<text x="404.3" y="434.0" font-size="10" fill="#666666" text-anchor="middle">$3</text>
+<line x1="475.7" y1="64" x2="475.7" y2="418" stroke="#e7e7e7"/>
+<text x="475.7" y="434.0" font-size="10" fill="#666666" text-anchor="middle">$4</text>
+<line x1="547.1" y1="64" x2="547.1" y2="418" stroke="#e7e7e7"/>
+<text x="547.1" y="434.0" font-size="10" fill="#666666" text-anchor="middle">$5</text>
+<line x1="618.6" y1="64" x2="618.6" y2="418" stroke="#e7e7e7"/>
+<text x="618.6" y="434.0" font-size="10" fill="#666666" text-anchor="middle">$6</text>
+<line x1="690.0" y1="64" x2="690.0" y2="418" stroke="#e7e7e7"/>
+<text x="690.0" y="434.0" font-size="10" fill="#666666" text-anchor="middle">$7</text>
+<line x1="190.0" y1="64" x2="190.0" y2="418" stroke="#c2c2c2"/>
+<text x="440.0" y="452.0" font-size="11" fill="#666666" text-anchor="middle">cost by the harness's own meter, list prices</text>
+<text x="16.0" y="87.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">Task 1</text>
+<text x="178.0" y="87.0" font-size="11" fill="#666666" text-anchor="end">Freehand r1 · 32.9 min</text>
+<rect x="190.0" y="76.0" width="243.0" height="14" fill="#257de0"/>
+<path d="M435.0 76.0 H508.5 a4 4 0 0 1 4 4 V86.0 a4 4 0 0 1 -4 4 H435.0 Z" fill="#5a5a5a"/>
+<text x="473.3" y="87.0" font-size="10" fill="#ffffff" text-anchor="middle">$1.10</text>
+<text x="520.5" y="87.0" font-size="11" fill="#191919" text-anchor="start">$4.52</text>
+<text x="178.0" y="113.0" font-size="11" fill="#666666" text-anchor="end">Freehand r2 · 8.9 min</text>
+<path d="M190.0 102.0 H272.3 a4 4 0 0 1 4 4 V112.0 a4 4 0 0 1 -4 4 H190.0 Z" fill="#257de0"/>
+<text x="284.3" y="113.0" font-size="11" fill="#191919" text-anchor="start">$1.21</text>
+<text x="178.0" y="139.0" font-size="11" fill="#666666" text-anchor="end">Freehand r3 · 13.0 min</text>
+<path d="M190.0 128.0 H351.2 a4 4 0 0 1 4 4 V138.0 a4 4 0 0 1 -4 4 H190.0 Z" fill="#257de0"/>
+<text x="363.2" y="139.0" font-size="11" fill="#191919" text-anchor="start">$2.31</text>
+<text x="178.0" y="171.0" font-size="11" fill="#666666" text-anchor="end">Claude Code r1 · 9.5 min</text>
+<path d="M190.0 160.0 H365.1 a4 4 0 0 1 4 4 V170.0 a4 4 0 0 1 -4 4 H190.0 Z" fill="#f47230"/>
+<text x="377.1" y="171.0" font-size="11" fill="#191919" text-anchor="start">$2.51</text>
+<text x="178.0" y="197.0" font-size="11" fill="#666666" text-anchor="end">Claude Code r2 · 9.3 min</text>
+<path d="M190.0 186.0 H348.4 a4 4 0 0 1 4 4 V196.0 a4 4 0 0 1 -4 4 H190.0 Z" fill="#f47230"/>
+<text x="360.4" y="197.0" font-size="11" fill="#191919" text-anchor="start">$2.27</text>
+<text x="178.0" y="223.0" font-size="11" fill="#666666" text-anchor="end">Claude Code r3 · 10.3 min</text>
+<path d="M190.0 212.0 H375.0 a4 4 0 0 1 4 4 V222.0 a4 4 0 0 1 -4 4 H190.0 Z" fill="#f47230"/>
+<text x="387.0" y="223.0" font-size="11" fill="#191919" text-anchor="start">$2.65</text>
+<text x="16.0" y="271.0" font-size="12" fill="#191919" text-anchor="start" font-weight="600">Task 2</text>
+<text x="178.0" y="271.0" font-size="11" fill="#666666" text-anchor="end">Freehand r1 · 50.8 min</text>
+<rect x="190.0" y="260.0" width="219.4" height="14" fill="#257de0"/>
+<path d="M411.4 260.0 H683.0 a4 4 0 0 1 4 4 V270.0 a4 4 0 0 1 -4 4 H411.4 Z" fill="#5a5a5a"/>
+<text x="548.7" y="271.0" font-size="10" fill="#ffffff" text-anchor="middle">$3.87</text>
+<text x="695.0" y="271.0" font-size="11" fill="#191919" text-anchor="start">$6.96</text>
+<text x="178.0" y="297.0" font-size="11" fill="#666666" text-anchor="end">Freehand r2 · 18.5 min</text>
+<path d="M190.0 286.0 H382.3 a4 4 0 0 1 4 4 V296.0 a4 4 0 0 1 -4 4 H190.0 Z" fill="#257de0"/>
+<text x="394.3" y="297.0" font-size="11" fill="#191919" text-anchor="start">$2.75</text>
+<text x="178.0" y="323.0" font-size="11" fill="#666666" text-anchor="end">Freehand r3 · 36.8 min</text>
+<rect x="190.0" y="312.0" width="196.5" height="14" fill="#257de0"/>
+<path d="M388.5 312.0 H505.3 a4 4 0 0 1 4 4 V322.0 a4 4 0 0 1 -4 4 H388.5 Z" fill="#5a5a5a"/>
+<text x="448.4" y="323.0" font-size="10" fill="#ffffff" text-anchor="middle">$1.71</text>
+<text x="517.3" y="323.0" font-size="11" fill="#191919" text-anchor="start">$4.47</text>
+<text x="178.0" y="355.0" font-size="11" fill="#666666" text-anchor="end">Claude Code r1 · 13.5 min</text>
+<path d="M190.0 344.0 H396.8 a4 4 0 0 1 4 4 V354.0 a4 4 0 0 1 -4 4 H190.0 Z" fill="#f47230"/>
+<text x="408.8" y="355.0" font-size="11" fill="#191919" text-anchor="start">$2.95</text>
+<text x="178.0" y="381.0" font-size="11" fill="#666666" text-anchor="end">Claude Code r2 · 19.9 min</text>
+<path d="M190.0 370.0 H476.2 a4 4 0 0 1 4 4 V380.0 a4 4 0 0 1 -4 4 H190.0 Z" fill="#f47230"/>
+<text x="488.2" y="381.0" font-size="11" fill="#191919" text-anchor="start">$4.06</text>
+<text x="178.0" y="407.0" font-size="11" fill="#666666" text-anchor="end">Claude Code r3 · 26.5 min</text>
+<rect x="190.0" y="396.0" width="260.6" height="14" fill="#f47230"/>
+<path d="M452.6 396.0 H524.7 a4 4 0 0 1 4 4 V406.0 a4 4 0 0 1 -4 4 H452.6 Z" fill="#5a5a5a"/>
+<text x="490.2" y="407.0" font-size="10" fill="#ffffff" text-anchor="middle">$1.08</text>
+<text x="536.7" y="407.0" font-size="11" fill="#191919" text-anchor="start">$4.74</text>
+</svg>

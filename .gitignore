@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+docker/allow.txt
+task-*/docker/allow.txt
+task-*/runs/_verify-*/
+task-*/runs/selftest-*/

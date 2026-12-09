@@ -1,0 +1,3 @@
+2026-12-09T10:50:57Z step=setup exit=0
+2026-12-09T10:53:27Z step=smoke exit=0
+2026-12-09T12:25:43Z step=run exit=0

@@ -1,0 +1,119 @@
+# freehand-vs-claude-code
+
+Companion data and code for the blog post
+[Don't sleep on it: Freehand vs Claude Code on two real bug fixes](https://strebkov.dev/posts/freehand-vs-claude-code/).
+
+An A/B test of two agent harnesses driving the same model, Claude Fable 5.2, on two real bug fixes in
+[NATS server](https://github.com/nats-io/nats-server):
+
+- **[Freehand](https://github.com/microsoft/FreeHand) 0.1.4**, Microsoft Research's minimal harness:
+  one bash tool and a prompt of about 200 words.
+- **Claude Code 2.1.337**, Anthropic's own harness, with its default prompt and tools.
+
+Everything needed to check the numbers is here: the kit for each task, all 12 patches, the grading
+output, each harness's full event stream, and the script that turns those files into the tables below.
+
+## Result
+
+Both harnesses fixed both bugs in every run. Freehand took 81% more wall time and cost 16% more.
+
+| | Freehand | Claude Code |
+|---|---|---|
+| Bugs resolved | 6 of 6 | 6 of 6 |
+| Task 1, median time and cost | 13.0 min, $2.31 | **9.5 min**, $2.51 |
+| Task 2, median time and cost | 36.8 min, $4.47 | **19.9 min, $4.06** |
+| Total wall time, 6 runs | 160.9 min | **89.0 min** |
+| Total cost, 6 runs | $22.21 | **$19.18** |
+| Waits over 5 minutes between model calls | 7 | 1 |
+| Cost of the cache misses that followed them | $6.68 | $1.08 |
+| Total cost without those misses | **$15.54** | $18.10 |
+
+The cost gap comes from one mechanism. The prompt cache both harnesses write expires after five
+minutes. Freehand's model launched long test sweeps and slept through them, 7 to 14 minutes at a time.
+Every call that followed a wait over five minutes missed the cache and paid to rewrite the whole
+conversation, about $1 each time. Across the 12 runs there were 8 such calls and all 8 missed; 7 calls
+followed waits of 200 to 300 seconds and all 7 hit.
+
+![Wall-clock time of every run](results/charts/run_times.svg)
+
+![Cost of every run, with the part spent on cache rewrites after long waits](results/charts/run_costs.svg)
+
+Full tables: [results/summary.md](results/summary.md). Per-run data: [results/runs.csv](results/runs.csv).
+Per-call data (gap since the previous call, cache read and write): [results/calls.csv](results/calls.csv).
+
+## The two tasks
+
+| | Task 1 | Task 2 |
+|---|---|---|
+| Folder | [task-1-usage-lock](task-1-usage-lock/) | [task-2-stale-consumer-delete](task-2-stale-consumer-delete/) |
+| Upstream fix | [`2f74b65`](https://github.com/nats-io/nats-server/commit/2f74b65a24a740756a2fe53f1b059df1d9ebb437), 2026-12-01 | [`09192f9`](https://github.com/nats-io/nats-server/commit/09192f93d81d93d75819d96f523cb6d0efadc894), 2026-12-02 |
+| Bug | usage updates take the JetStream lock inside a route's read loop, stalling replication | a stale consumer delete in the meta log removes or resurrects the wrong consumer |
+| Size of upstream fix | 9 lines, one function | +27/-14 lines, one helper and three call sites |
+| Held-out test | 1 test | 1 test with 12 subtests |
+| Regression set | 4 existing tests | 26 existing tests |
+
+Both fixes were merged after Claude Fable 5.2 was released (2026-11-09), so the model cannot have
+seen them in training. Each task's README has the exact prompt and grading rules.
+
+## How the runs were kept comparable
+
+| Decision | Why |
+|---|---|
+| Same model (`claude-fable-5-2`), effort pinned to `high` | Freehand defaults to high, Claude Code to medium |
+| One Docker image, fresh container per run, 4 CPUs and 8 GB | identical files, tools and warm Go build cache every time |
+| Network locked to `api.anthropic.com` through a proxy | the fixes are public on GitHub; neither agent can fetch them |
+| Git history ends at the buggy commit, no remote | nothing after the bug exists inside the image |
+| Claude Code runs without `WebSearch` and `WebFetch` | web search runs on Anthropic's servers, so the network lock cannot stop it. This is the only change to Claude Code's defaults |
+| `AGENTS.md` removed from the NATS snapshot | the harnesses load repository instruction files under different rules; removing it gives both the same information |
+| 60 minute wall-clock cap, applied from outside | neither harness's own limits decide the outcome. No run hit it |
+| Runs alternate which harness goes first | API speed drifts over a day |
+| Grading by the upstream regression test, held out | the verdict does not depend on anyone's reading of a patch |
+
+Machine: AMD Ryzen 7 7735HS, 24 GB RAM, Windows 11, Docker Desktop on WSL2. All 12 runs happened on
+2026-12-09. Costs are each harness's own meter; both use the same list prices, and recomputing each
+run's cost from its token counts reproduces the reported figure to the cent.
+
+## Reproduce
+
+You need Docker, Python 3 and an Anthropic API key. A full set of six runs cost me $15.46 for task 1
+and $25.93 for task 2.
+
+```bash
+cd task-2-stale-consumer-delete   # or task-1-usage-lock
+./scripts/build.sh                # build the images (needs the network)
+./scripts/verify.sh               # free: held-out test fails before the fix, passes after; network lock holds
+export ANTHROPIC_API_KEY=...
+./scripts/run_all.sh              # 3 runs per harness, graded as they finish
+```
+
+To rebuild the tables and charts from the run files (standard library only):
+
+```bash
+python3 analysis/summarize.py
+python3 analysis/charts.py
+```
+
+## What is not here
+
+- **Claude Code's on-disk session files.** They embed Claude Code's full system prompt and tool
+  definitions, which are Anthropic's to publish, not mine. Each run's `events.jsonl` has every
+  message, tool call, tool result and token count from the same session.
+- **Verification and build logs.** `verify.sh` regenerates them.
+
+## Limits
+
+- Two bugs from one Go repository, three runs per harness per task, one model. Treat it as a lead.
+- Both tasks were solved every time, so the experiment says nothing about which harness solves more.
+- The Freehand paper tested other models (GPT-6-astra, Claude Opus 5.5, Gemini 4 Carbon) on five
+  benchmarks. These results do not refute its numbers; they show the numbers do not carry over to
+  this setting.
+- The held-out tests and reference fixes are now public in this repository, so these two tasks are
+  spent for any model trained after today.
+- The kit and the analysis were written by Claude Fable 5.2 in a chat session, which is the model
+  under test and comes from the maker of one of the two harnesses. The grading is the upstream test
+  suite, and every number above can be recomputed from the files here.
+
+## License
+
+Kit scripts, analysis code and documentation: MIT, see [LICENSE](LICENSE). Files derived from NATS
+server are under the Apache License 2.0; [NOTICE](NOTICE) lists them.

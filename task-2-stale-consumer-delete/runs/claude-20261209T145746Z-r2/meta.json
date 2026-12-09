@@ -1,0 +1,11 @@
+{
+  "harness": "claude",
+  "harness_version": "2.1.337 (Claude Code)",
+  "model": "claude-fable-5-2",
+  "effort": "high",
+  "exit_code": 0,
+  "timed_out": false,
+  "wall_seconds": 1196.8,
+  "base_commit": "0182d9dc51e00cd78e3d29d50d600599f61b14df",
+  "max_minutes": "60"
+}

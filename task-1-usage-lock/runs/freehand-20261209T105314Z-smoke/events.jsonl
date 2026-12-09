@@ -1,0 +1,4 @@
+{"type": "session", "schema": 1, "id": "20261209-105317-199232", "path": "/home/agent/.freehand/sessions/20261209-105317-199232", "version": "0.1.4", "resumed": false}
+{"type": "model_call", "turn": 1}
+{"type": "text", "delta": "OK"}
+{"type": "result", "status": "done", "summary": "OK", "session": "/home/agent/.freehand/sessions/20261209-105317-199232", "model": "claude-fable-5-2", "usage": {"model_calls": 1, "tool_calls": 0, "input_tokens": 1338, "cached_tokens": 0, "cache_write_tokens": 1334, "output_tokens": 4, "cost_usd": 0.013532}}

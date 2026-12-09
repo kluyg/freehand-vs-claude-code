@@ -1,0 +1,28 @@
+15:39:51 start: model=claude-fable-5-2 effort=high api=https://api.anthropic.com
+15:39:55 turn 1 | context 1,468 / 1,000,000 tokens | total in 1,468 (cached 0) out 272 | $0.03 | 0.1 min elapsed | 1 tool calls | 4 items
+15:39:59 turn 2 | context 2,624 / 1,000,000 tokens | total in 4,092 (cached 1,464) out 625 | $0.05 | 0.1 min elapsed | 2 tool calls | 8 items
+15:40:01 turn 3 | context 9,769 / 1,000,000 tokens | total in 13,861 (cached 4,086) out 882 | $0.13 | 0.2 min elapsed | 1 tool calls | 11 items
+15:40:18 turn 4 | context 14,111 / 1,000,000 tokens | total in 27,972 (cached 13,853) out 2,591 | $0.25 | 0.4 min elapsed | 1 tool calls | 14 items
+15:40:21 turn 5 | context 20,316 / 1,000,000 tokens | total in 48,288 (cached 27,962) out 2,878 | $0.32 | 0.5 min elapsed | 1 tool calls | 17 items
+15:41:56 turn 6 | context 27,561 / 1,000,000 tokens | total in 75,849 (cached 48,276) out 12,251 | $0.78 | 2.1 min elapsed | 1 tool calls | 20 items
+15:42:54 turn 7 | context 40,061 / 1,000,000 tokens | total in 115,910 (cached 75,835) out 18,029 | $1.14 | 3.0 min elapsed | 1 tool calls | 23 items
+15:43:05 turn 8 | context 50,536 / 1,000,000 tokens | total in 166,446 (cached 115,894) out 19,105 | $1.29 | 3.2 min elapsed | 1 tool calls | 26 items
+15:43:26 turn 9 | context 53,474 / 1,000,000 tokens | total in 219,920 (cached 166,428) out 21,052 | $1.41 | 3.6 min elapsed | 1 tool calls | 29 items
+15:43:30 turn 10 | context 58,573 / 1,000,000 tokens | total in 278,493 (cached 219,900) out 21,468 | $1.49 | 3.7 min elapsed | 1 tool calls | 32 items
+15:44:09 turn 11 | context 59,827 / 1,000,000 tokens | total in 338,320 (cached 278,471) out 26,600 | $1.72 | 4.3 min elapsed | 1 tool calls | 35 items
+15:44:11 turn 12 | context 65,223 / 1,000,000 tokens | total in 403,543 (cached 338,296) out 26,775 | $1.79 | 4.3 min elapsed | 1 tool calls | 38 items
+15:45:01 turn 13 | context 65,549 / 1,000,000 tokens | total in 469,092 (cached 403,517) out 27,061 | $1.82 | 5.2 min elapsed | 1 tool calls | 41 items
+15:45:57 turn 14 | context 66,639 / 1,000,000 tokens | total in 535,731 (cached 469,064) out 28,938 | $1.92 | 6.1 min elapsed | 1 tool calls | 44 items
+15:48:16 turn 15 | context 68,742 / 1,000,000 tokens | total in 604,473 (cached 535,701) out 30,781 | $2.03 | 8.4 min elapsed | 1 tool calls | 47 items
+15:48:18 turn 16 | context 70,698 / 1,000,000 tokens | total in 675,171 (cached 604,441) out 30,983 | $2.07 | 8.4 min elapsed | 1 tool calls | 50 items
+15:49:03 turn 17 | context 72,833 / 1,000,000 tokens | total in 748,004 (cached 675,137) out 34,606 | $2.25 | 9.2 min elapsed | 1 tool calls | 53 items
+15:49:14 turn 18 | context 76,571 / 1,000,000 tokens | total in 824,575 (cached 747,968) out 35,614 | $2.34 | 9.4 min elapsed | 1 tool calls | 56 items
+15:49:16 turn 19 | context 78,112 / 1,000,000 tokens | total in 902,687 (cached 824,537) out 35,794 | $2.38 | 9.4 min elapsed | 1 tool calls | 59 items
+15:50:46 turn 20 | context 79,083 / 1,000,000 tokens | total in 981,770 (cached 902,647) out 37,946 | $2.49 | 10.9 min elapsed | 1 tool calls | 62 items
+15:51:28 turn 21 | context 81,726 / 1,000,000 tokens | total in 1,063,496 (cached 981,728) out 38,653 | $2.56 | 11.6 min elapsed | 1 tool calls | 65 items
+15:52:16 turn 22 | context 82,737 / 1,000,000 tokens | total in 1,146,233 (cached 1,063,452) out 39,698 | $2.63 | 12.4 min elapsed | 1 tool calls | 68 items
+15:52:20 turn 23 | context 84,038 / 1,000,000 tokens | total in 1,230,271 (cached 1,146,187) out 40,094 | $2.67 | 12.5 min elapsed | 1 tool calls | 71 items
+16:02:26 turn 24 | context 84,525 / 1,000,000 tokens | total in 1,314,796 (cached 1,230,223) out 40,635 | $2.72 | 22.6 min elapsed | 1 tool calls | 74 items
+16:16:28 turn 25 | context 85,155 / 1,000,000 tokens | total in 1,399,951 (cached 1,230,223) out 40,771 | $3.57 | 36.6 min elapsed | 1 tool calls | 77 items
+16:16:39 turn 26 | context 85,411 / 1,000,000 tokens | total in 1,485,362 (cached 1,230,223) out 41,817 | $4.47 | 36.8 min elapsed | 0 tool calls | 79 items
+16:16:39 finished: done after 26 turns, $4.47

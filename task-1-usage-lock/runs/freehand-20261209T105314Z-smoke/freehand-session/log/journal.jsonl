@@ -1,0 +1,3 @@
+{"ts": 1796813599.497, "turn": 1, "kind": "model_call", "request": 1, "model": "claude-fable-5-2", "request_model": "claude-fable-5-2", "status": "completed", "input_tokens": 1338, "cached_tokens": 0, "cache_write_tokens": 1334, "output_tokens": 4, "reasoning_tokens": 0, "cost_usd": 0.013532, "latency_s": 1.6, "incomplete": null}
+{"ts": 1796813599.497, "turn": 1, "kind": "assistant", "text": "OK"}
+{"ts": 1796813599.498, "turn": 1, "kind": "finish", "status": "done", "summary": "OK"}

@@ -1,0 +1,3 @@
+2026-12-09T13:42:21Z step=setup exit=1
+2026-12-09T13:50:02Z step=setup exit=0
+2026-12-09T16:46:39Z step=run exit=0

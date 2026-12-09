@@ -1,0 +1,143 @@
+diff --git a/server/jetstream.go b/server/jetstream.go
+index dcc571a..e4306bf 100644
+--- a/server/jetstream.go
++++ b/server/jetstream.go
+@@ -146,6 +146,8 @@ type jetStream struct {
+ 
+ 	// Atomic versions
+ 	disabled atomic.Bool
++	// Mirrors cluster.meta, so it can be read without the JS lock. See getMetaGroupNoLock.
++	metaNode atomic.Pointer[RaftNode]
+ }
+ 
+ type remoteUsage struct {
+@@ -1136,6 +1138,7 @@ func (s *Server) shutdownJetStream() {
+ 			cc.c = nil
+ 		}
+ 		cc.meta = nil
++		js.metaNode.Store(nil)
+ 		// Set our atomic bool to false.
+ 		s.jsClustered.Store(false)
+ 	}
+@@ -2176,8 +2179,6 @@ func (jsa *jsAccount) remoteUpdateUsage(sub *subscription, c *client, _ *Account
+ 		return
+ 	}
+ 
+-	// Capture the meta group before the usage lock so we do not invert lock ordering.
+-	meta := jsa.js.getMetaGroup()
+ 	jsa.usageMu.Lock()
+ 	defer jsa.usageMu.Unlock()
+ 
+@@ -2186,7 +2187,10 @@ func (jsa *jsAccount) remoteUpdateUsage(sub *subscription, c *client, _ *Account
+ 		// Once a server has been removed from the meta group, a usage update that
+ 		// was already in flight must not recreate its remote usage entry. Only do
+ 		// the membership check for new entries; steady-state updates avoid it.
+-		if meta != nil {
++		// We run inline in the read loop of the route (or gateway) the update came in on,
++		// so we must not wait for the JS lock here. That would stall everything else
++		// arriving on that connection, including replication traffic of all Raft groups.
++		if meta := jsa.js.getMetaGroupNoLock(); meta != nil {
+ 			var current bool
+ 			for _, peer := range meta.VotingPeerNames() {
+ 				if peer == rnode {
+diff --git a/server/jetstream_cluster.go b/server/jetstream_cluster.go
+index 0e25feb..e104f07 100644
+--- a/server/jetstream_cluster.go
++++ b/server/jetstream_cluster.go
+@@ -1493,6 +1493,7 @@ func (js *jetStream) setupMetaGroup() error {
+ 		qch:     qch,
+ 		stopped: stopped,
+ 	}
++	js.metaNode.Store(&n)
+ 	atomic.StoreInt32(&js.clustered, 1)
+ 	c.registerWithAccount(sysAcc)
+ 
+@@ -1526,6 +1527,15 @@ func (js *jetStream) getMetaGroup() RaftNode {
+ 	return js.cluster.meta
+ }
+ 
++// getMetaGroupNoLock returns the meta group without acquiring the JS lock.
++// For code that can't wait on the JS lock, or can't acquire it without causing a lock inversion.
++func (js *jetStream) getMetaGroupNoLock() RaftNode {
++	if n := js.metaNode.Load(); n != nil {
++		return *n
++	}
++	return nil
++}
++
+ func (js *jetStream) server() *Server {
+ 	// Lock not needed, only set once on creation.
+ 	return js.srv
+diff --git a/server/jetstream_cluster_1_test.go b/server/jetstream_cluster_1_test.go
+index 1723b0b..0a54fac 100644
+--- a/server/jetstream_cluster_1_test.go
++++ b/server/jetstream_cluster_1_test.go
+@@ -4714,6 +4714,68 @@ func TestJetStreamClusterAccountUsageAfterServerRemove(t *testing.T) {
+ 	checkAccountStore(expectedStore)
+ }
+ 
++func TestJetStreamClusterPublishNotBlockedByJetStreamLock(t *testing.T) {
++	c := createJetStreamClusterExplicit(t, "R3S", 3)
++	defer c.shutdown()
++
++	nc, js := jsClientConnect(t, c.randomServer())
++	defer nc.Close()
++
++	_, err := js.AddStream(&nats.StreamConfig{
++		Name:     "TEST",
++		Subjects: []string{"foo"},
++		Replicas: 3,
++	})
++	require_NoError(t, err)
++	c.waitOnStreamLeader(globalAccountName, "TEST")
++	_, err = js.Publish("foo", nil)
++	require_NoError(t, err)
++
++	sl := c.streamLeader(globalAccountName, "TEST")
++	sjs := sl.getJetStream()
++	jsa := sjs.lookupAccount(sl.globalAccount())
++	require_NotNil(t, jsa)
++	var peer string
++	for _, s := range c.servers {
++		if s != sl {
++			peer = s.Node()
++			break
++		}
++	}
++
++	// Hold the JetStream lock on the stream leader. Publishing into the stream doesn't need it.
++	sjs.mu.Lock()
++	defer sjs.mu.Unlock()
++
++	// Account usage updates of the other servers are handled inline in the route's read loop.
++	// They must not wait for the JetStream lock, otherwise nothing else gets through on that route,
++	// which includes the replication traffic for our stream. Check both a known and an unknown server,
++	// since the latter gets checked against the meta group.
++	update := make([]byte, minUsageUpdateLen)
++	for _, rnode := range []string{peer, "UNKNOWN"} {
++		done := make(chan struct{})
++		go func() {
++			defer close(done)
++			jsa.remoteUpdateUsage(nil, nil, nil, fmt.Sprintf(jsaUpdatesPubT, globalAccountName, rnode), _EMPTY_, update)
++		}()
++		require_ChanRead(t, done, 2*time.Second)
++	}
++	jsa.usageMu.RLock()
++	_, known := jsa.rusage[peer]
++	_, unknown := jsa.rusage["UNKNOWN"]
++	jsa.usageMu.RUnlock()
++	require_True(t, known)
++	require_False(t, unknown)
++
++	// Every server sends its account usage at least once per tick, so hold the lock
++	// for long enough to have received it from all of them, and publish throughout.
++	for start := time.Now(); time.Since(start) < 2*usageTick; {
++		_, err = js.Publish("foo", nil, nats.AckWait(time.Second))
++		require_NoError(t, err)
++		time.Sleep(10 * time.Millisecond)
++	}
++}
++
+ func TestJetStreamClusterStreamPeerRemoveNoReplacementIsRejected(t *testing.T) {
+ 	for _, test := range []struct {
+ 		name     string
