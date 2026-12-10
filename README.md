@@ -61,11 +61,58 @@ prompt telling the model to keep any single wait under 4 minutes and poll a back
 | Output tokens | 127,900 | 188,232 | 145,813 |
 
 The model obeyed the cap and the cache misses disappeared. The bill fell 9%, not the 39% the
-arithmetic predicted ($8.71), because polling is not free: the capped runs made 48% more model calls
-and wrote 47% more output tokens. The cap bought predictability (every run between $4.08 and $4.53)
+arithmetic predicted ($8.71). The cap bought predictability (every run between $4.08 and $4.53)
 more than savings, and it did nothing for wall time. Freehand with the cap still cost 10% more than
-Claude Code on this task. These three runs were made about seven hours after the originals and were
-not interleaved with them.
+Claude Code on this task.
+
+### The added prompt paragraph
+
+> One working rule: never let a single command block for more than 4 minutes. If something takes
+> longer, such as a broad test sweep, start it in the background with its output going to a log
+> file, and check on it with short commands at least every 4 minutes until it finishes. The API's
+> prompt cache expires after 5 minutes without a call, and the next call after that is billed for
+> the whole conversation again.
+
+The full prompt is `task-2-stale-consumer-delete/task/prompt_waitcap.md`.
+
+### Why the saving was smaller than predicted
+
+The misses went away, and more work took their place. Change in Freehand's task 2 bill, capped runs
+minus original runs:
+
+| Line item | Change |
+|---|---|
+| Cache rewrites after long waits | -$5.58 |
+| Output tokens (60,332 more) | +$2.41 |
+| Cache reads (40 more calls, each reading the whole conversation) | +$1.04 |
+| Other cache writes | +$0.86 |
+| **Net** | **-$1.26** |
+
+Polling explains part of the extra work, not all of it:
+
+| | Freehand, original | Freehand, 4 minute cap |
+|---|---|---|
+| Model calls | 83 | 123 |
+| Calls whose command contains a `sleep` | 10 | 25 |
+| Test lines added per run | 279, 254, 291 | 489, 305, 331 |
+| Source lines added per run | 40, 92, 33 | 61, 82, 59 |
+
+Calls that slept account for 15 of the 40 extra calls. The rest is the model doing more: the capped
+runs wrote more tests and somewhat larger patches. With three runs on each side there is no way to
+tell whether the cap caused that or it is run-to-run noise.
+
+### Caveats
+
+- Three runs, one task. The capped runs were made about seven hours after the originals and were
+  not interleaved with them.
+- This tests the prompt-level fix only. A longer cache lifetime (the API sells a one-hour one, with
+  writes at 2x the base input price) changes no behavior, so the arithmetic may hold better there.
+  It has not been run.
+- The net in the table is $1.26 and the totals differ by $1.27 because each total is rounded.
+
+All of these numbers come from `analysis/summarize.py`; see the follow-up section of
+[results/summary.md](results/summary.md), [results/waitcap_runs.csv](results/waitcap_runs.csv) and
+[results/waitcap_calls.csv](results/waitcap_calls.csv).
 
 ## The two tasks
 

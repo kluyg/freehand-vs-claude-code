@@ -63,7 +63,15 @@ def freehand_calls(run):
             read, write = e.get("cached_tokens") or 0, e.get("cache_write_tokens") or 0
             total = e.get("input_tokens") or 0
             calls.append({"t": e["ts"], "read": read, "write": write, "uncached": max(total - read - write, 0),
-                          "output": e.get("output_tokens") or 0})
+                          "output": e.get("output_tokens") or 0, "sleeps": False})
+        elif e.get("kind") == "tool_call" and calls:
+            # The command this model call issued. A "sleep N" in it means the model chose to wait.
+            try:
+                command = json.loads(e.get("args") or "{}").get("command", "")
+            except (ValueError, AttributeError):
+                command = str(e.get("args"))
+            if re.search(r"\bsleep \d+", command):
+                calls[-1]["sleeps"] = True
     return calls
 
 
@@ -165,6 +173,7 @@ def read_run(task, run):
         "waits_over_5min": sum(1 for c in calls if c["after_long_gap"]),
         "cache_misses_after_wait": len(misses),
         "cache_misses_any": sum(1 for c in calls if c["miss"]),
+        "calls_with_sleep": sum(1 for c in calls if c.get("sleeps")) if harness == "freehand" else "",
         "cache_miss_usd": round(sum(c["write"] for c in misses) * PRICE["cache_write"], 4),
         # What the same tokens would have cost had those calls read them from the cache instead.
         "cache_miss_as_hit_usd": round(sum(c["write"] for c in misses) * PRICE["cache_read"], 4),
@@ -239,6 +248,30 @@ def waitcap_section(rows, totals):
     measured = sum(r["cost_exact_usd"] for r in wrows)
     md += ["", f"The arithmetic above predicted ${predicted:.2f} for Freehand's three task 2 runs had their long waits hit the "
                f"cache. The runs with the cap cost ${measured:.2f}.", ""]
+
+    def tot(g, key):
+        return sum(r[key] for r in g)
+
+    miss = tot(orig, "cache_miss_usd")
+    parts = [
+        ("Cache rewrites after long waits", -miss),
+        ("Output tokens", (tot(wrows, "output_tokens") - tot(orig, "output_tokens")) * PRICE["output"]),
+        ("Cache reads", (tot(wrows, "cache_read_tokens") - tot(orig, "cache_read_tokens")) * PRICE["cache_read"]),
+        ("Other cache writes", tot(wrows, "cache_write_tokens") * PRICE["cache_write"]
+         - (tot(orig, "cache_write_tokens") * PRICE["cache_write"] - miss)),
+        ("Uncached input", (tot(wrows, "uncached_input_tokens") - tot(orig, "uncached_input_tokens")) * PRICE["input"]),
+    ]
+    md += ["### Why the saving was smaller than predicted", "",
+           "Change in Freehand's task 2 bill, capped runs minus original runs, by line item:", "",
+           "| Line item | Change ($) |", "|---|---|"]
+    md += [f"| {label} | {value:+.2f} |" for label, value in parts]
+    md += [f"| **Net** | **{sum(v for _, v in parts):+.2f}** |", "",
+           "| Runs | Model calls | Calls whose command sleeps | Test lines added per run | Source lines added per run |",
+           "|---|---|---|---|---|"]
+    for label, g in groups[:2]:
+        md.append(f"| {label} | {tot(g, 'model_calls')} | {tot(g, 'calls_with_sleep')} "
+                  f"| {', '.join(str(r['test_added']) for r in g)} | {', '.join(str(r['src_added']) for r in g)} |")
+    md.append("")
     return md
 
 

@@ -69,6 +69,24 @@ Same task, image and model. The prompt gains one paragraph (`task/prompt_waitcap
 
 The arithmetic above predicted $8.71 for Freehand's three task 2 runs had their long waits hit the cache. The runs with the cap cost $12.91.
 
+### Why the saving was smaller than predicted
+
+Change in Freehand's task 2 bill, capped runs minus original runs, by line item:
+
+| Line item | Change ($) |
+|---|---|
+| Cache rewrites after long waits | -5.58 |
+| Output tokens | +2.41 |
+| Cache reads | +1.04 |
+| Other cache writes | +0.86 |
+| Uncached input | +0.00 |
+| **Net** | **-1.26** |
+
+| Runs | Model calls | Calls whose command sleeps | Test lines added per run | Source lines added per run |
+|---|---|---|---|---|
+| Freehand, original prompt | 83 | 10 | 279, 254, 291 | 40, 92, 33 |
+| Freehand, 4 minute cap on waits | 123 | 25 | 489, 305, 331 | 61, 82, 59 |
+
 ## Checks
 
 - Each harness's reported cost matches a recomputation from its token counts at the list prices above (largest difference across the 12 runs: $0.00).
