@@ -1,0 +1,79 @@
+=== RUN   TestHeldOutMetaStaleConsumerRemoval
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-kept
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-deleted
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-deleted-before-stale
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-kept
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-deleted
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-deleted-before-stale
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-kept
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-deleted
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-deleted-before-stale
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-kept
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-deleted
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-deleted-before-stale
+--- PASS: TestHeldOutMetaStaleConsumerRemoval (9.68s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-kept (2.35s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-deleted (0.47s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-deleted-before-stale (2.29s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-kept (0.50s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-deleted (0.44s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-deleted-before-stale (0.49s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-kept (0.58s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-deleted (0.45s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-deleted-before-stale (0.53s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-kept (0.54s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-deleted (0.49s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-deleted-before-stale (0.55s)
+=== RUN   TestHeldOutMetaStaleConsumerRemoval
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-kept
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-deleted
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-deleted-before-stale
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-kept
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-deleted
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-deleted-before-stale
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-kept
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-deleted
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-deleted-before-stale
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-kept
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-deleted
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-deleted-before-stale
+--- PASS: TestHeldOutMetaStaleConsumerRemoval (7.32s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-kept (2.00s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-deleted (0.53s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-deleted-before-stale (0.45s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-kept (0.44s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-deleted (0.48s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-deleted-before-stale (0.50s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-kept (0.44s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-deleted (0.43s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-deleted-before-stale (0.50s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-kept (0.51s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-deleted (0.55s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-deleted-before-stale (0.49s)
+=== RUN   TestHeldOutMetaStaleConsumerRemoval
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-kept
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-deleted
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-deleted-before-stale
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-kept
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-deleted
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-deleted-before-stale
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-kept
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-deleted
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-deleted-before-stale
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-kept
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-deleted
+=== RUN   TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-deleted-before-stale
+--- PASS: TestHeldOutMetaStaleConsumerRemoval (7.50s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-kept (0.46s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-deleted (0.57s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/recovery/recreate-deleted-before-stale (0.46s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-kept (0.51s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-deleted (0.44s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup/recreate-deleted-before-stale (0.44s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-kept (2.00s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-deleted (0.45s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/catchup-snapshot/recreate-deleted-before-stale (0.45s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-kept (0.57s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-deleted (0.58s)
+    --- PASS: TestHeldOutMetaStaleConsumerRemoval/async-snapshot/recreate-deleted-before-stale (0.57s)
+PASS

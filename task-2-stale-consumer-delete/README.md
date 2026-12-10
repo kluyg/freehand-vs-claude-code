@@ -57,3 +57,6 @@ subtests, and retry flaky regression tests.
 wait under 4 minutes and poll a background job instead. `./scripts/run_waitcap.sh` runs Freehand three
 times with it (`go.sh waitcap` from the Windows side). Those runs are labelled `w1` to `w3` so the
 analysis keeps them apart from the original `r1` to `r3`.
+
+Result: all three resolved the bug with no wait over 227 seconds and no cache miss, for $12.91 in
+total against $14.18 for the original three. See the top-level README and `results/summary.md`.

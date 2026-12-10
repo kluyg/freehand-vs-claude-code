@@ -57,6 +57,18 @@ Input tokens sent to answer a one-line question (the smoke test), before any wor
 | Freehand | 1,338 | 0.014 |
 | Claude Code | 18,814 | 0.071 |
 
+## Follow-up: Freehand with a 4 minute cap on waits (task 2)
+
+Same task, image and model. The prompt gains one paragraph (`task/prompt_waitcap.md`) telling the model to keep any single wait under 4 minutes and poll a background job instead. These three runs were made about seven hours after the originals and were not interleaved with them.
+
+| Runs | Resolved | Time per run (min) | Cost per run ($) | Total time (min) | Total cost ($) | Longest gap between calls (s) | Gaps > 5 min | Cache misses | Time in gaps > 2 min (min) | Model calls | Output tokens |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Freehand, original prompt | 3 of 3 | 50.8, 18.5, 36.8 | 6.96, 2.75, 4.47 | 106.1 | 14.18 | 851 | 6 | 6 | 75.0 | 83 | 127,900 |
+| Freehand, 4 minute cap on waits | 3 of 3 | 28.0, 38.1, 37.1 | 4.30, 4.08, 4.53 | 103.2 | 12.91 | 227 | 0 | 0 | 54.7 | 123 | 188,232 |
+| Claude Code, original prompt | 3 of 3 | 13.5, 19.9, 26.5 | 2.95, 4.06, 4.74 | 59.9 | 11.76 | 686 | 1 | 1 | 24.3 | 90 | 145,813 |
+
+The arithmetic above predicted $8.71 for Freehand's three task 2 runs had their long waits hit the cache. The runs with the cap cost $12.91.
+
 ## Checks
 
 - Each harness's reported cost matches a recomputation from its token counts at the list prices above (largest difference across the 12 runs: $0.00).

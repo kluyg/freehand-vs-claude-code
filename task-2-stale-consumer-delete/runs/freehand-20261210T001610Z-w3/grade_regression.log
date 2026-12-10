@@ -1,0 +1,89 @@
+=== RUN   TestJetStreamClusterMetaSnapshotsAndCatchup
+--- PASS: TestJetStreamClusterMetaSnapshotsAndCatchup (1.09s)
+=== RUN   TestJetStreamClusterMetaSnapshotsMultiChange
+--- PASS: TestJetStreamClusterMetaSnapshotsMultiChange (2.54s)
+=== RUN   TestJetStreamClusterMetaRecoveryUpdatesDeletesConsumers
+--- PASS: TestJetStreamClusterMetaRecoveryUpdatesDeletesConsumers (0.42s)
+=== RUN   TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates
+=== RUN   TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/deleted_stream
+=== RUN   TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/deleted_stream_with_consumers
+=== RUN   TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/deleted_consumer
+=== RUN   TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/snapshot_adds_consumer
+=== RUN   TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/mixed_stream_delete
+=== RUN   TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/empty_snapshot
+=== RUN   TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/added-and-updated_stream
+=== RUN   TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/added-and-updated_stream_kept
+=== RUN   TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/update-only_stream
+=== RUN   TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/update-only_stream_kept
+--- PASS: TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates (0.54s)
+    --- PASS: TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/deleted_stream (0.00s)
+    --- PASS: TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/deleted_stream_with_consumers (0.00s)
+    --- PASS: TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/deleted_consumer (0.00s)
+    --- PASS: TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/snapshot_adds_consumer (0.00s)
+    --- PASS: TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/mixed_stream_delete (0.00s)
+    --- PASS: TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/empty_snapshot (0.00s)
+    --- PASS: TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/added-and-updated_stream (0.00s)
+    --- PASS: TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/added-and-updated_stream_kept (0.00s)
+    --- PASS: TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/update-only_stream (0.00s)
+    --- PASS: TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates/update-only_stream_kept (0.00s)
+=== RUN   TestJetStreamClusterMetaRecoveryRecreateFileStreamAsMemory
+--- PASS: TestJetStreamClusterMetaRecoveryRecreateFileStreamAsMemory (2.27s)
+=== RUN   TestJetStreamClusterMetaRecoveryConsumerCreateAndRemove
+=== RUN   TestJetStreamClusterMetaRecoveryConsumerCreateAndRemove/simple
+=== RUN   TestJetStreamClusterMetaRecoveryConsumerCreateAndRemove/compressed
+--- PASS: TestJetStreamClusterMetaRecoveryConsumerCreateAndRemove (0.84s)
+    --- PASS: TestJetStreamClusterMetaRecoveryConsumerCreateAndRemove/simple (0.47s)
+    --- PASS: TestJetStreamClusterMetaRecoveryConsumerCreateAndRemove/compressed (0.37s)
+=== RUN   TestJetStreamClusterMetaRecoveryAddAndUpdateStream
+--- PASS: TestJetStreamClusterMetaRecoveryAddAndUpdateStream (0.46s)
+=== RUN   TestJetStreamClusterRecreateConsumerFromMetaSnapshot
+--- PASS: TestJetStreamClusterRecreateConsumerFromMetaSnapshot (4.69s)
+=== RUN   TestJetStreamClusterRaftCatchupSignalsMetaRecovery
+=== RUN   TestJetStreamClusterRaftCatchupSignalsMetaRecovery/NoStall
+=== RUN   TestJetStreamClusterRaftCatchupSignalsMetaRecovery/Stall
+--- PASS: TestJetStreamClusterRaftCatchupSignalsMetaRecovery (2.04s)
+    --- PASS: TestJetStreamClusterRaftCatchupSignalsMetaRecovery/NoStall (1.01s)
+    --- PASS: TestJetStreamClusterRaftCatchupSignalsMetaRecovery/Stall (1.03s)
+=== RUN   TestJetStreamClusterRaftCatchupSignalsMetaRecoveryRecreateStream
+--- PASS: TestJetStreamClusterRaftCatchupSignalsMetaRecoveryRecreateStream (0.80s)
+=== RUN   TestJetStreamClusterRaftCatchupSignalsMetaRecoveryRecreateStreamRemoved
+--- PASS: TestJetStreamClusterRaftCatchupSignalsMetaRecoveryRecreateStreamRemoved (1.08s)
+=== RUN   TestJetStreamClusterRaftCatchupSignalsMetaRecoveryRecreateConsumer
+--- PASS: TestJetStreamClusterRaftCatchupSignalsMetaRecoveryRecreateConsumer (1.06s)
+=== RUN   TestJetStreamClusterRaftCatchupSignalsMetaRecoveryRecreateConsumerRemoved
+--- PASS: TestJetStreamClusterRaftCatchupSignalsMetaRecoveryRecreateConsumerRemoved (1.19s)
+=== RUN   TestJetStreamClusterMetaCatchupRespondsToStagedRequests
+--- PASS: TestJetStreamClusterMetaCatchupRespondsToStagedRequests (2.63s)
+=== RUN   TestJetStreamClusterMetaRecoveryRecreateStream
+=== RUN   TestJetStreamClusterMetaRecoveryRecreateStream/OldStream
+=== RUN   TestJetStreamClusterMetaRecoveryRecreateStream/NewStream
+--- PASS: TestJetStreamClusterMetaRecoveryRecreateStream (2.39s)
+    --- PASS: TestJetStreamClusterMetaRecoveryRecreateStream/OldStream (1.18s)
+    --- PASS: TestJetStreamClusterMetaRecoveryRecreateStream/NewStream (1.21s)
+=== RUN   TestJetStreamClusterMetaRecoveryRecreateConsumer
+=== RUN   TestJetStreamClusterMetaRecoveryRecreateConsumer/OldConsumer
+=== RUN   TestJetStreamClusterMetaRecoveryRecreateConsumer/NewConsumer
+--- PASS: TestJetStreamClusterMetaRecoveryRecreateConsumer (6.95s)
+    --- PASS: TestJetStreamClusterMetaRecoveryRecreateConsumer/OldConsumer (3.91s)
+    --- PASS: TestJetStreamClusterMetaRecoveryRecreateConsumer/NewConsumer (3.03s)
+=== RUN   TestJetStreamClusterMetaRecoveryLogic
+--- PASS: TestJetStreamClusterMetaRecoveryLogic (3.14s)
+=== RUN   TestJetStreamClusterStreamRecreateChangesRaftGroup
+--- PASS: TestJetStreamClusterStreamRecreateChangesRaftGroup (0.95s)
+=== RUN   TestJetStreamClusterConsumerRecreateChangesRaftGroup
+--- PASS: TestJetStreamClusterConsumerRecreateChangesRaftGroup (0.96s)
+=== RUN   TestJetStreamClusterMetaSnapshotPreservesConsumersOnStreamUpdate
+--- PASS: TestJetStreamClusterMetaSnapshotPreservesConsumersOnStreamUpdate (1.22s)
+=== RUN   TestJetStreamClusterMetaSnapshotRecoveryRecreateStream
+--- PASS: TestJetStreamClusterMetaSnapshotRecoveryRecreateStream (1.72s)
+=== RUN   TestJetStreamClusterMetaSnapshotRecoveryScaleStream
+--- PASS: TestJetStreamClusterMetaSnapshotRecoveryScaleStream (1.81s)
+=== RUN   TestJetStreamClusterMetaSnapshotRecoveryScaleConsumer
+--- PASS: TestJetStreamClusterMetaSnapshotRecoveryScaleConsumer (2.29s)
+=== RUN   TestJetStreamClusterMetaSnapshotIdempotentCreatePreservesStream
+--- PASS: TestJetStreamClusterMetaSnapshotIdempotentCreatePreservesStream (1.90s)
+=== RUN   TestJetStreamClusterMetaSnapshotReCreateConsistency
+--- PASS: TestJetStreamClusterMetaSnapshotReCreateConsistency (0.80s)
+=== RUN   TestJetStreamClusterMetaSnapshotConsumerDeleteConsistency
+--- PASS: TestJetStreamClusterMetaSnapshotConsumerDeleteConsistency (0.50s)
+PASS

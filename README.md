@@ -43,6 +43,30 @@ followed waits of 200 to 300 seconds and all 7 hit.
 Full tables: [results/summary.md](results/summary.md). Per-run data: [results/runs.csv](results/runs.csv).
 Per-call data (gap since the previous call, cache read and write): [results/calls.csv](results/calls.csv).
 
+## Follow-up: does capping the waits recover the money?
+
+The table above says Freehand would have cost $15.67 had its long waits hit the cache. That is
+arithmetic, so I tested it on task 2: the same three Freehand runs with one paragraph added to the
+prompt telling the model to keep any single wait under 4 minutes and poll a background job instead.
+
+| Task 2, three runs each | Freehand, original | Freehand, 4 minute cap | Claude Code |
+|---|---|---|---|
+| Bugs resolved | 3 of 3 | 3 of 3 | 3 of 3 |
+| Longest gap between model calls | 851 s | 227 s | 686 s |
+| Cache misses | 6 | 0 | 1 |
+| Total cost | $14.18 | $12.91 | **$11.76** |
+| Cost per run | $6.96, $2.75, $4.47 | $4.30, $4.08, $4.53 | $2.95, $4.06, $4.74 |
+| Total wall time | 106.1 min | 103.2 min | **59.9 min** |
+| Model calls | 83 | 123 | 90 |
+| Output tokens | 127,900 | 188,232 | 145,813 |
+
+The model obeyed the cap and the cache misses disappeared. The bill fell 9%, not the 39% the
+arithmetic predicted ($8.71), because polling is not free: the capped runs made 48% more model calls
+and wrote 47% more output tokens. The cap bought predictability (every run between $4.08 and $4.53)
+more than savings, and it did nothing for wall time. Freehand with the cap still cost 10% more than
+Claude Code on this task. These three runs were made about seven hours after the originals and were
+not interleaved with them.
+
 ## The two tasks
 
 | | Task 1 | Task 2 |

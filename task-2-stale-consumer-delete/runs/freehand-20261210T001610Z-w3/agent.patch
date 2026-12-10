@@ -1,0 +1,481 @@
+diff --git a/server/jetstream_cluster.go b/server/jetstream_cluster.go
+index 0e25feb..2a70f52 100644
+--- a/server/jetstream_cluster.go
++++ b/server/jetstream_cluster.go
+@@ -2116,21 +2116,29 @@ func (ru *recoveryUpdates) updateStream(sa *streamAssignment) {
+ func (ru *recoveryUpdates) removeConsumer(ca *consumerAssignment) {
+ 	key := ca.recoveryKey()
+ 	skey := ca.streamRecoveryKey()
+-	if _, ok := ru.removeConsumers[skey]; !ok {
+-		ru.removeConsumers[skey] = map[string]*consumerAssignment{}
+-	}
+-	// Keep the first staged removal; it's for the consumer we hold. Later
+-	// removals are for a same-name recreate, and processConsumerRemoval
+-	// ignores a removal whose raft group doesn't match ours.
+-	if _, ok := ru.removeConsumers[skey][key]; !ok {
+-		ru.removeConsumers[skey][key] = ca
+-	}
++	removals, ok := ru.removeConsumers[skey]
++	if !ok {
++		removals = map[string]*consumerAssignment{}
++		ru.removeConsumers[skey] = removals
++	}
++	// A removal only applies to the consumer it was proposed for. We don't know here
++	// which consumer we hold: this could be its removal, a later removal after a same-name
++	// recreate, or a stale removal of an earlier consumer. So stage one removal for every
++	// distinct consumer, and processConsumerRemoval ignores those that aren't for what we have.
++	// The first one staged goes under the consumer's own key.
++	rkey := key
++	if rca, ok := removals[key]; ok && !ca.isRemovalOf(rca) {
++		rkey = ca.recreatedRecoveryKey()
++	}
++	if _, ok := removals[rkey]; !ok {
++		removals[rkey] = ca
++	}
++	// Only drop a staged consumer if this removal is for it. A stale removal of an earlier
++	// consumer must not drop its recreate, like processConsumerRemoval ignores it.
+ 	if consumers, ok := ru.updateConsumers[skey]; ok {
+-		// A stale removal of an earlier consumer must not drop its recreate, like processConsumerRemoval ignores it.
+-		if nca, ok := consumers[key]; ok && !nca.Created.Equal(ca.Created) && (nca.Group == nil || ca.Group == nil || nca.Group.Name != ca.Group.Name) {
+-			return
++		if nca, ok := consumers[key]; ok && ca.isRemovalOf(nca) {
++			delete(consumers, key)
+ 		}
+-		delete(consumers, key)
+ 	}
+ }
+ 
+@@ -3038,7 +3046,11 @@ func (js *jetStream) collectStreamAndConsumerChanges(c RaftNodeCheckpoint, strea
+ 		for _, ca := range cas {
+ 			if asa, ok := streams[ca.Client.serviceAccount()]; ok {
+ 				if sa, ok := asa[ca.Stream]; ok {
+-					delete(sa.consumers, ca.Name)
++					// Make sure this removal is for the consumer we have, like processConsumerRemoval.
++					// Otherwise, a stale removal would drop a consumer that was recreated since.
++					if oca := sa.consumers[ca.Name]; oca != nil && ca.isRemovalOf(oca) {
++						delete(sa.consumers, ca.Name)
++					}
+ 				}
+ 			}
+ 		}
+@@ -3814,6 +3826,33 @@ func (ca *consumerAssignment) recoveryKey() string {
+ 	return ca.Client.serviceAccount() + ksep + ca.Stream + ksep + ca.Name
+ }
+ 
++// Key for staging the removal of a consumer when a removal of another consumer with the
++// same name is already staged, which happens if the consumer was recreated.
++// Uses a separator that's not valid in names, so it can't clash with another consumer's key.
++func (ca *consumerAssignment) recreatedRecoveryKey() string {
++	if ca == nil {
++		return _EMPTY_
++	}
++	if ca.Group != nil {
++		return ca.recoveryKey() + " " + ca.Group.Name
++	}
++	return ca.recoveryKey() + " " + ca.Created.UTC().Format(time.RFC3339Nano)
++}
++
++// Returns whether this consumer removal is for the given consumer assignment. It's not if
++// it is for another consumer that used the same name, for example a stale removal of a
++// consumer that has since been recreated. Such a removal must be ignored.
++func (ca *consumerAssignment) isRemovalOf(oca *consumerAssignment) bool {
++	if ca == nil || oca == nil {
++		return false
++	}
++	if ca.Group != nil && oca.Group != nil {
++		return ca.Group.Name == oca.Group.Name || (!ca.Created.IsZero() && ca.Created.Equal(oca.Created))
++	}
++	// Without the raft groups, we can only tell them apart by when they were created.
++	return ca.Created.Equal(oca.Created)
++}
++
+ func (js *jetStream) applyMetaEntries(entries []*Entry, ru *recoveryUpdates) (bool, bool, error) {
+ 	var didSnap bool
+ 	isRecovering := ru != nil
+@@ -7750,12 +7789,13 @@ func (js *jetStream) processConsumerRemoval(ca *consumerAssignment) {
+ 	wasLeader := cc.isConsumerLeader(accName, stream, name)
+ 
+ 	// Delete from our state.
+-	var needDelete, nudgeStream bool
++	var assigned, needDelete, nudgeStream bool
+ 	if accStreams := cc.streams[accName]; accStreams != nil {
+ 		if sa := accStreams[ca.Stream]; sa != nil && sa.consumers != nil && sa.consumers[ca.Name] != nil {
+ 			oca := sa.consumers[ca.Name]
++			assigned = true
+ 			// Make sure this removal is for what we have, otherwise ignore.
+-			if ca.Group != nil && oca.Group != nil && (ca.Group.Name == oca.Group.Name || (!ca.Created.IsZero() && ca.Created.Equal(oca.Created))) {
++			if ca.Group != nil && oca.Group != nil && ca.isRemovalOf(oca) {
+ 				needDelete = true
+ 				delete(sa.consumers, ca.Name)
+ 				// A consumer dropped during a stream migration could be the last one
+@@ -7776,7 +7816,9 @@ func (js *jetStream) processConsumerRemoval(ca *consumerAssignment) {
+ 	// During initial/startup recovery we'll not have registered the consumer assignment,
+ 	// but might have recovered the consumer from disk. We'll need to make sure that we only
+ 	// delete the consumer if it wasn't created after this delete.
+-	if !needDelete && !created.IsZero() {
++	// If we do have an assignment that this removal isn't for, the consumer on disk belongs to
++	// that assignment. The removal is then for another consumer that had this name, and is ignored.
++	if !needDelete && !assigned && !created.IsZero() {
+ 		if acc, err := s.LookupAccount(accName); err == nil {
+ 			if mset, err := acc.lookupStream(stream); err == nil {
+ 				if o := mset.lookupConsumer(name); o != nil {
+diff --git a/server/jetstream_cluster_1_test.go b/server/jetstream_cluster_1_test.go
+index 1723b0b..4f7a2b5 100644
+--- a/server/jetstream_cluster_1_test.go
++++ b/server/jetstream_cluster_1_test.go
+@@ -15734,6 +15734,103 @@ func TestJetStreamClusterRaftCatchupSignalsMetaRecoveryRecreateConsumerRemoved(t
+ 	})
+ }
+ 
++func TestJetStreamClusterRaftCatchupSignalsMetaRecoveryStaleConsumerRemovalThenRemoved(t *testing.T) {
++	c := createJetStreamClusterExplicit(t, "R3S", 3)
++	defer c.shutdown()
++
++	nc, js := jsClientConnect(t, c.randomServer())
++	defer nc.Close()
++
++	_, err := js.AddStream(&nats.StreamConfig{
++		Name:     "TEST",
++		Subjects: []string{"foo"},
++		Replicas: 3,
++	})
++	require_NoError(t, err)
++
++	ccfg := &nats.ConsumerConfig{Durable: "CONSUMER", Replicas: 3}
++	_, err = js.AddConsumer("TEST", ccfg)
++	require_NoError(t, err)
++
++	rs := c.randomNonLeader()
++	sjs := rs.getJetStream()
++	assignment := func() *consumerAssignment {
++		sjs.mu.RLock()
++		defer sjs.mu.RUnlock()
++		if ca := sjs.consumerAssignment(globalAccountName, "TEST", "CONSUMER"); ca != nil {
++			return ca.clone()
++		}
++		return nil
++	}
++	var oca *consumerAssignment
++	checkFor(t, 2*time.Second, 200*time.Millisecond, func() error {
++		if oca = assignment(); oca == nil {
++			return errors.New("not assigned")
++		}
++		return nil
++	})
++
++	// The consumer is removed and recreated under the same name (new raft group and creation time).
++	require_NoError(t, js.DeleteConsumer("TEST", "CONSUMER"))
++	_, err = js.AddConsumer("TEST", ccfg)
++	require_NoError(t, err)
++	var nca *consumerAssignment
++	checkFor(t, 2*time.Second, 200*time.Millisecond, func() error {
++		if nca = assignment(); nca == nil {
++			return errors.New("not assigned")
++		} else if nca.Group.Name == oca.Group.Name {
++			return errors.New("not recreated")
++		}
++		mset, err := rs.globalAccount().lookupStream("TEST")
++		if err != nil {
++			return err
++		}
++		if o := mset.lookupConsumer("CONSUMER"); o == nil || !o.createdTime().Equal(nca.Created) {
++			return errors.New("consumer not recreated")
++		}
++		return nil
++	})
++
++	// While we are catching up, we first get a stale removal of the earlier consumer,
++	// a retry from a server that still ran it. Then the recreated consumer is removed too.
++	meta := sjs.getMetaGroup().(*raft)
++	apply := meta.ApplyQ()
++
++	// Should put us in upper-layer recovery mode.
++	// For this test using two large values so we remain in catchup.
++	meta.Lock()
++	meta.createCatchup(&appendEntry{pterm: 100, pindex: 100})
++	meta.sendCatchupSignal()
++	meta.Unlock()
++
++	_, err = apply.push(newCommittedEntry(1, []*Entry{
++		{EntryNormal, encodeDeleteConsumerAssignment(oca)},
++		{EntryNormal, encodeDeleteConsumerAssignment(nca)},
++	}))
++	require_NoError(t, err)
++	time.Sleep(200 * time.Millisecond)
++	require_NotNil(t, assignment())
++
++	// Canceling the catchup, because it's completed, should result in the staged changes to be applied.
++	// The stale removal must not take the place of the removal of the consumer we have.
++	meta.Lock()
++	meta.cancelCatchup()
++	meta.Unlock()
++	checkFor(t, 2*time.Second, 200*time.Millisecond, func() error {
++		if assignment() != nil {
++			return errors.New("still assigned")
++		}
++		mset, err := rs.globalAccount().lookupStream("TEST")
++		if err != nil {
++			return err
++		}
++		if mset.lookupConsumer("CONSUMER") != nil {
++			return errors.New("consumer still exists")
++		}
++		return nil
++	})
++}
++
+ func TestJetStreamClusterMetaCatchupRespondsToStagedRequests(t *testing.T) {
+ 	c := createJetStreamClusterWithTemplateAndModHook(t, jsClusterTempl, "R3S", 3,
+ 		func(serverName, _, _, conf string) string {
+diff --git a/server/jetstream_cluster_4_test.go b/server/jetstream_cluster_4_test.go
+index 019a8a8..35589b7 100644
+--- a/server/jetstream_cluster_4_test.go
++++ b/server/jetstream_cluster_4_test.go
+@@ -22,6 +22,7 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"io"
++	"iter"
+ 	"maps"
+ 	"math"
+ 	"math/big"
+@@ -4595,6 +4596,239 @@ func TestJetStreamClusterMetaRecoveryStaleConsumerRemovalKeepsRecreate(t *testin
+ 	require_Equal(t, ca.Group.Name, nca.Group.Name)
+ }
+ 
++// A removal only applies to the consumer it was proposed for. When a consumer is deleted and
++// recreated under the same name, a stale removal of the earlier consumer must be ignored when
++// replaying the meta log into a snapshot, and must not hide a later removal of the recreate.
++func TestJetStreamClusterMetaSnapshotStaleConsumerRemoval(t *testing.T) {
++	const acc, stream, consumer = "A", "TEST", "consumer"
++	created := time.Now().UTC()
++
++	ci := &ClientInfo{Account: acc}
++	scfg := &StreamConfig{Name: stream, Subjects: []string{"foo"}, Storage: FileStorage, Replicas: 3}
++	scfgJSON, err := json.Marshal(scfg)
++	require_NoError(t, err)
++	mkStream := func(groupName string) *streamAssignment {
++		return &streamAssignment{Client: ci, Created: created, Group: &raftGroup{Name: groupName, Storage: FileStorage}, Config: scfg, ConfigJSON: scfgJSON}
++	}
++	ccfg := &ConsumerConfig{Durable: consumer}
++	ccfgJSON, err := json.Marshal(ccfg)
++	require_NoError(t, err)
++	mkConsumer := func(groupName string, created time.Time) *consumerAssignment {
++		return &consumerAssignment{Client: ci, Created: created, Group: &raftGroup{Name: groupName, Storage: FileStorage}, Name: consumer, Stream: stream, Config: ccfg, ConfigJSON: ccfgJSON}
++	}
++
++	// Three consumers that used the same name, each deleted before the next was created.
++	// The first one predates the creation time being part of the assignment.
++	c0 := mkConsumer("C-0", time.Time{})
++	c1 := mkConsumer("C-1", created.Add(time.Second))
++	c2 := mkConsumer("C-2", created.Add(2*time.Second))
++	// An update keeps the raft group and creation time.
++	c2u := mkConsumer("C-2", created.Add(2*time.Second))
++
++	add := func(ca *consumerAssignment) *Entry {
++		return newEntry(EntryNormal, encodeAddConsumerAssignment(ca))
++	}
++	addCompressed := func(ca *consumerAssignment) *Entry {
++		return newEntry(EntryNormal, encodeAddConsumerAssignmentCompressed(ca))
++	}
++	remove := func(ca *consumerAssignment) *Entry {
++		return newEntry(EntryNormal, encodeDeleteConsumerAssignment(ca))
++	}
++	sa := mkStream("S-1")
++	nsa := mkStream("S-2")
++	nsa.Created = created.Add(time.Second)
++
++	for _, test := range []struct {
++		name    string
++		base    *consumerAssignment // What the last snapshot has, if any.
++		entries []*Entry            // The log since.
++		want    *consumerAssignment // What the new snapshot must have, if any.
++	}{
++		{"stale removal", c2, []*Entry{remove(c1)}, c2},
++		{"stale removal without created", c1, []*Entry{remove(c0)}, c1},
++		{"stale removal of consumer without created", c0, []*Entry{remove(c0), add(c1), remove(c0)}, c1},
++		{"repeated stale removals", c2, []*Entry{remove(c1), remove(c0), remove(c1)}, c2},
++		{"stale removal then removed", c2, []*Entry{remove(c1), remove(c2)}, nil},
++		{"stale removals then removed", c2, []*Entry{remove(c0), remove(c1), remove(c2), remove(c1)}, nil},
++		{"removed then stale removal", c2, []*Entry{remove(c2), remove(c1)}, nil},
++		{"removed twice", c2, []*Entry{remove(c2), remove(c2)}, nil},
++		{"recreated", c1, []*Entry{remove(c1), add(c2)}, c2},
++		{"recreated then stale removal", c1, []*Entry{remove(c1), add(c2), remove(c1)}, c2},
++		{"recreated compressed then stale removal", c1, []*Entry{remove(c1), addCompressed(c2), remove(c1)}, c2},
++		{"recreated then removed", c1, []*Entry{remove(c1), add(c2), remove(c2)}, nil},
++		{"recreated then stale removal then removed", c1, []*Entry{remove(c1), add(c2), remove(c1), remove(c2)}, nil},
++		{"recreated twice with stale removals", c0, []*Entry{remove(c0), add(c1), remove(c0), remove(c1), add(c2), remove(c1), remove(c0)}, c2},
++		{"stale removal then updated", c2, []*Entry{remove(c1), add(c2u)}, c2},
++		{"updated then stale removal", c2, []*Entry{add(c2u), remove(c1)}, c2},
++		{"stale removal then updated then removed", c2, []*Entry{remove(c1), add(c2u), remove(c2)}, nil},
++		{"created then stale removal", nil, []*Entry{add(c2), remove(c1)}, c2},
++		{"created then removed", nil, []*Entry{add(c2), remove(c2)}, nil},
++		{"created then recreated then stale removal", nil, []*Entry{add(c1), remove(c1), add(c2), remove(c1)}, c2},
++		{"created then recreated then stale removal then removed", nil, []*Entry{add(c1), remove(c1), add(c2), remove(c1), remove(c2)}, nil},
++		{"stale removal only", nil, []*Entry{remove(c1)}, nil},
++		{
++			"stream recreated then stale removal", c1,
++			[]*Entry{
++				newEntry(EntryNormal, encodeDeleteStreamAssignment(sa)),
++				newEntry(EntryNormal, encodeAddStreamAssignment(nsa)),
++				add(c2),
++				remove(c1),
++			},
++			c2,
++		},
++	} {
++		t.Run(test.name, func(t *testing.T) {
++			js := &jetStream{srv: &Server{}, cluster: &jetStreamCluster{}}
++			bsa := mkStream("S-1")
++			if test.base != nil {
++				bsa.consumers = map[string]*consumerAssignment{consumer: test.base.clone()}
++			}
++			streams := map[string]map[string]*streamAssignment{acc: {stream: bsa}}
++			// Split the entries over multiple append entries, like they'd be in the log.
++			c := &metaTestCheckpoint{}
++			for _, e := range test.entries {
++				c.aes = append(c.aes, &appendEntry{entries: []*Entry{e}})
++			}
++			require_NoError(t, js.collectStreamAndConsumerChanges(c, streams))
++
++			// The snapshot is what recovers after a restart, so check what it encodes to.
++			snap, _, _, err := js.encodeMetaSnapshot(streams)
++			require_NoError(t, err)
++			streams, err = js.decodeMetaSnapshot(snap)
++			require_NoError(t, err)
++			rsa := streams[acc][stream]
++			require_NotNil(t, rsa)
++			ca := rsa.consumers[consumer]
++			if test.want == nil {
++				require_True(t, ca == nil)
++				return
++			}
++			require_NotNil(t, ca)
++			require_Equal(t, ca.Group.Name, test.want.Group.Name)
++			require_True(t, ca.Created.Equal(test.want.Created))
++		})
++	}
++}
++
++// Yields the given append entries as the ones the snapshot will compact.
++type metaTestCheckpoint struct {
++	aes []*appendEntry
++}
++
++func (c *metaTestCheckpoint) LoadLastSnapshot() ([]byte, error) { return nil, errNoSnapAvailable }
++func (c *metaTestCheckpoint) Abort()                            {}
++func (c *metaTestCheckpoint) InstallSnapshot(_ []byte) (uint64, error) {
++	return 0, errNoSnapAvailable
++}
++func (c *metaTestCheckpoint) AppendEntriesSeq() iter.Seq2[*appendEntry, error] {
++	return func(yield func(*appendEntry, error) bool) {
++		for _, ae := range c.aes {
++			if !yield(ae, nil) {
++				return
++			}
++		}
++	}
++}
++
++// While staging meta entries, we don't know yet which consumer we hold. A stale removal of an
++// earlier consumer with the same name must be ignored, and it must not make us miss a removal
++// of the consumer we do have.
++func TestJetStreamClusterMetaRecoveryStaleConsumerRemoval(t *testing.T) {
++	c := createJetStreamClusterExplicit(t, "R3S", 3)
++	defer c.shutdown()
++
++	nc, js := jsClientConnect(t, c.randomServer())
++	defer nc.Close()
++
++	scfg := &nats.StreamConfig{Name: "TEST", Replicas: 1}
++	_, err := js.AddStream(scfg)
++	require_NoError(t, err)
++
++	ccfg := &nats.ConsumerConfig{Name: "consumer", Replicas: 1}
++	_, err = js.AddConsumer("TEST", ccfg)
++	require_NoError(t, err)
++
++	sl := c.streamLeader(globalAccountName, "TEST")
++	mjs := sl.getJetStream()
++	assignment := func() *consumerAssignment {
++		mjs.mu.RLock()
++		defer mjs.mu.RUnlock()
++		if ca := mjs.consumerAssignment(globalAccountName, "TEST", "consumer"); ca != nil {
++			return ca.clone()
++		}
++		return nil
++	}
++	oca := assignment()
++	require_NotNil(t, oca)
++
++	// Recreate the consumer under the same name.
++	require_NoError(t, js.DeleteConsumer("TEST", "consumer"))
++	_, err = js.AddConsumer("TEST", ccfg)
++	require_NoError(t, err)
++	nca := assignment()
++	require_NotNil(t, nca)
++	require_NotEqual(t, oca.Group.Name, nca.Group.Name)
++	nc.Close()
++
++	mset, err := sl.globalAccount().lookupStream("TEST")
++	require_NoError(t, err)
++
++	// Stage the entries like when catching up, and apply them in the order recovery completes.
++	recoverEntries := func(entries ...*Entry) {
++		t.Helper()
++		ru := &recoveryUpdates{
++			removeStreams:   make(map[string]*streamAssignment),
++			removeConsumers: make(map[string]map[string]*consumerAssignment),
++			addStreams:      make(map[string]*streamAssignment),
++			updateStreams:   make(map[string]*streamAssignment),
++			updateConsumers: make(map[string]map[string]*consumerAssignment),
++		}
++		_, _, err := mjs.applyMetaEntries(entries, ru)
++		require_NoError(t, err)
++		require_Len(t, len(ru.removeStreams), 0)
++		require_Len(t, len(ru.addStreams), 0)
++		require_Len(t, len(ru.updateStreams), 0)
++		require_Len(t, len(ru.removeConsumers), 1)
++		for _, cas := range ru.removeConsumers {
++			for _, ca := range cas {
++				mjs.processConsumerRemoval(ca)
++			}
++		}
++		for _, cas := range ru.updateConsumers {
++			for _, ca := range cas {
++				mjs.processConsumerAssignment(ca)
++			}
++		}
++	}
++
++	// A removal of the earlier consumer, a retry from a server that still ran it.
++	// It must not remove the recreated consumer.
++	recoverEntries(newEntry(EntryNormal, encodeDeleteConsumerAssignment(oca)))
++	ca := assignment()
++	require_NotNil(t, ca)
++	require_Equal(t, ca.Group.Name, nca.Group.Name)
++	require_NotNil(t, mset.lookupConsumer("consumer"))
++
++	// Same if the removal carries a later creation time than our consumer, like when the clocks of
++	// the servers proposing them differ. We have an assignment for this consumer, and it's not for that.
++	skewed := oca.clone()
++	skewed.Created = nca.Created.Add(time.Minute)
++	recoverEntries(newEntry(EntryNormal, encodeDeleteConsumerAssignment(skewed)))
++	ca = assignment()
++	require_NotNil(t, ca)
++	require_Equal(t, ca.Group.Name, nca.Group.Name)
++	require_NotNil(t, mset.lookupConsumer("consumer"))
++
++	// Now the recreated consumer is removed too, after another stale removal.
++	// The stale removal must not take the place of the one that's for the consumer we have.
++	recoverEntries(
++		newEntry(EntryNormal, encodeDeleteConsumerAssignment(oca)),
++		newEntry(EntryNormal, encodeDeleteConsumerAssignment(nca)),
++	)
++	require_True(t, assignment() == nil)
++	require_True(t, mset.lookupConsumer("consumer") == nil)
++}
++
+ func TestJetStreamClusterMetaSnapshotDecodeError(t *testing.T) {
+ 	c := createJetStreamClusterExplicit(t, "R3S", 3)
+ 	defer c.shutdown()

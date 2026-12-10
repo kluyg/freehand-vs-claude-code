@@ -2,10 +2,12 @@
 """Rebuild every number in the README and the blog post from the raw run files.
 
 Reads   task-*/runs/<harness>-<timestamp>-r<N>/{meta.json,grade.json,events.jsonl,agent.patch,egress.log}
+        task-2-*/runs/freehand-<timestamp>-w<N>/...  the follow-up runs with a 4 minute cap on waits in the prompt
         and, for Freehand, freehand-session/log/journal.jsonl (per-call timing and token counts).
 Writes  results/runs.csv      one row per run
         results/calls.csv     one row per model call: gap since the previous call, cache read/write
         results/summary.md    the tables used in the README and the post
+        results/waitcap_runs.csv, results/waitcap_calls.csv   the same two tables for the follow-up runs
 
 Standard library only:  python3 analysis/summarize.py
 """
@@ -162,6 +164,7 @@ def read_run(task, run):
         "cache_write_share": round(write * PRICE["cache_write"] / cost, 2) if cost else "",
         "waits_over_5min": sum(1 for c in calls if c["after_long_gap"]),
         "cache_misses_after_wait": len(misses),
+        "cache_misses_any": sum(1 for c in calls if c["miss"]),
         "cache_miss_usd": round(sum(c["write"] for c in misses) * PRICE["cache_write"], 4),
         # What the same tokens would have cost had those calls read them from the cache instead.
         "cache_miss_as_hit_usd": round(sum(c["write"] for c in misses) * PRICE["cache_read"], 4),
@@ -193,6 +196,50 @@ def smoke_overhead():
 
 def med(rows, key):
     return statistics.median(r[key] for r in rows)
+
+
+def waitcap_section(rows, totals):
+    """Follow-up: Freehand on task 2 again, with one prompt paragraph capping any single wait at 4 minutes."""
+    task = "task-2-stale-consumer-delete"
+    wrows, wcalls = [], []
+    for run in sorted((ROOT / task / "runs").glob("freehand-*-w[0-9]*")):
+        row, calls = read_run(task, run)
+        wrows.append(row)
+        for c in calls:
+            wcalls.append({"task": row["task"], "harness": "freehand-waitcap", "run": row["run"], "call": c["n"],
+                           "gap_since_previous_call_s": c["gap_s"], "cache_read_tokens": c["read"],
+                           "cache_write_tokens": c["write"], "uncached_input_tokens": c["uncached"],
+                           "after_wait_over_5min": c["after_long_gap"], "cache_miss": c["miss"]})
+    if not wrows:
+        return []
+    for name_, data in (("waitcap_runs.csv", wrows), ("waitcap_calls.csv", wcalls)):
+        with open(OUT / name_, "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(data[0]))
+            w.writeheader()
+            w.writerows(data)
+    groups = [("Freehand, original prompt", [r for r in rows if r["task"] == "Task 2" and r["harness"] == "freehand"]),
+              ("Freehand, 4 minute cap on waits", wrows),
+              ("Claude Code, original prompt", [r for r in rows if r["task"] == "Task 2" and r["harness"] == "claude"])]
+    md = ["## Follow-up: Freehand with a 4 minute cap on waits (task 2)", "",
+          "Same task, image and model. The prompt gains one paragraph (`task/prompt_waitcap.md`) telling the model to keep any "
+          "single wait under 4 minutes and poll a background job instead. These three runs were made about seven hours after "
+          "the originals and were not interleaved with them.", "",
+          "| Runs | Resolved | Time per run (min) | Cost per run ($) | Total time (min) | Total cost ($) | Longest gap between calls (s) "
+          "| Gaps > 5 min | Cache misses | Time in gaps > 2 min (min) | Model calls | Output tokens |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for label, g in groups:
+        md.append(f"| {label} | {sum(r['resolved'] for r in g)} of {len(g)} | {', '.join(str(r['wall_min']) for r in g)} "
+                  f"| {', '.join(format(r['cost_usd'], '.2f') for r in g)} | {sum(r['wall_min'] for r in g):.1f} "
+                  f"| {sum(r['cost_exact_usd'] for r in g):.2f} | {max(r['longest_wait_s'] for r in g)} "
+                  f"| {sum(r['waits_over_5min'] for r in g)} | {sum(r['cache_misses_any'] for r in g)} "
+                  f"| {sum(r['long_gap_min'] for r in g):.1f} | {sum(r['model_calls'] for r in g)} "
+                  f"| {sum(r['output_tokens'] for r in g):,} |")
+    orig = groups[0][1]
+    predicted = sum(r["cost_exact_usd"] - r["cache_miss_usd"] + r["cache_miss_as_hit_usd"] for r in orig)
+    measured = sum(r["cost_exact_usd"] for r in wrows)
+    md += ["", f"The arithmetic above predicted ${predicted:.2f} for Freehand's three task 2 runs had their long waits hit the "
+               f"cache. The runs with the cap cost ${measured:.2f}.", ""]
+    return md
 
 
 def main():
@@ -276,6 +323,7 @@ def main():
             if h in smoke:
                 md.append(f"| {name[h]} | {smoke[h][0]:,} | {smoke[h][1]:.3f} |")
         md.append("")
+    md += waitcap_section(rows, totals)
     worst = max(abs(r["cost_exact_usd"] - r["cost_recomputed_usd"]) for r in rows)
     md += ["## Checks", "",
            f"- Each harness's reported cost matches a recomputation from its token counts at the list prices above "
