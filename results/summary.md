@@ -57,19 +57,20 @@ Input tokens sent to answer a one-line question (the smoke test), before any wor
 | Freehand | 1,338 | 0.014 |
 | Claude Code | 18,814 | 0.071 |
 
-## Follow-up: Freehand with a 4 minute cap on waits (task 2)
+## Follow-ups on task 2
 
-Same task, image and model. The prompt gains one paragraph (`task/prompt_waitcap.md`) telling the model to keep any single wait under 4 minutes and poll a background job instead. These three runs were made about seven hours after the originals and were not interleaved with them.
+Same task, model and settings in every row. "4 minute cap": the prompt gains one paragraph (`task/prompt_waitcap.md`) telling the model to keep any single wait under 4 minutes and poll a background job instead. "Fork": the original prompt, run in an image whose Freehand is github.com/kluyg/FreeHand (branch wake-on-job-exit, based on 0.1.5; the other Freehand rows are 0.1.4). The follow-ups were run hours or days after the originals and were not interleaved with them.
 
 | Runs | Resolved | Time per run (min) | Cost per run ($) | Total time (min) | Total cost ($) | Longest gap between calls (s) | Gaps > 5 min | Cache misses | Time in gaps > 2 min (min) | Model calls | Output tokens |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Freehand, original prompt | 3 of 3 | 50.8, 18.5, 36.8 | 6.96, 2.75, 4.47 | 106.1 | 14.18 | 851 | 6 | 6 | 75.0 | 83 | 127,900 |
 | Freehand, 4 minute cap on waits | 3 of 3 | 28.0, 38.1, 37.1 | 4.30, 4.08, 4.53 | 103.2 | 12.91 | 227 | 0 | 0 | 54.7 | 123 | 188,232 |
+| Freehand fork: jobs and cache keep-alive | 3 of 3 | 38.5, 30.7, 30.0 | 3.99, 4.30, 3.55 | 99.2 | 11.85 | 1081 | 4 | 0 | 62.2 | 92 | 171,405 |
 | Claude Code, original prompt | 3 of 3 | 13.5, 19.9, 26.5 | 2.95, 4.06, 4.74 | 59.9 | 11.76 | 686 | 1 | 1 | 24.3 | 90 | 145,813 |
 
-The arithmetic above predicted $8.71 for Freehand's three task 2 runs had their long waits hit the cache. The runs with the cap cost $12.91.
+The arithmetic above predicted $8.71 for Freehand's three task 2 runs had their long waits hit the cache. The runs with the cap cost $12.91, and the runs with the fork $11.85.
 
-### Why the saving was smaller than predicted
+### The 4 minute cap: why the saving was smaller than predicted
 
 Change in Freehand's task 2 bill, capped runs minus original runs, by line item:
 
@@ -86,6 +87,18 @@ Change in Freehand's task 2 bill, capped runs minus original runs, by line item:
 |---|---|---|---|---|
 | Freehand, original prompt | 83 | 10 | 279, 254, 291 | 40, 92, 33 |
 | Freehand, 4 minute cap on waits | 123 | 25 | 489, 305, 331 | 61, 82, 59 |
+| Freehand fork: jobs and cache keep-alive | 92 | 0 | 398, 407, 290 | 47, 68, 77 |
+
+### The fork: how it waited, and what keeping the cache warm cost
+
+The model starts a long command with `fh-job start` and blocks in `fh-job wait`, which returns when the job exits. While any command runs, the harness re-reads the prompt cache every 240 seconds (a keep-alive). "Rewrites avoided" prices the context each call after a wait of more than 5 minutes read from the cache at the difference between a cache write and a cache read.
+
+| Run | Resolved | Time (min) | Cost ($) | Model calls | Jobs started | Calls waiting on a job | Calls that sleep | Longest gap (s) | Gaps > 5 min | Cache misses | Keep-alives sent / hit | Keep-alive cost ($) | Rewrites avoided ($) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| wake1 | yes | 38.5 | 3.99 | 32 | 2 | 2 | 0 | 1081 | 2 | 0 | 5 / 5 | 0.12 | 2.26 |
+| wake2 | yes | 30.7 | 4.30 | 29 | 3 | 2 | 0 | 796 | 1 | 0 | 3 / 3 | 0.07 | 1.18 |
+| wake3 | yes | 30.0 | 3.55 | 31 | 1 | 1 | 0 | 812 | 1 | 0 | 3 / 3 | 0.06 | 1.05 |
+| **Total** | 3 of 3 | 99.2 | 11.85 | 92 | 6 | 5 | 0 | 1081 | 4 | 0 | 11 / 11 | 0.25 | 4.49 |
 
 ## Checks
 

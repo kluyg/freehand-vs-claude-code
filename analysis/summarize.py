@@ -63,16 +63,30 @@ def freehand_calls(run):
             read, write = e.get("cached_tokens") or 0, e.get("cache_write_tokens") or 0
             total = e.get("input_tokens") or 0
             calls.append({"t": e["ts"], "read": read, "write": write, "uncached": max(total - read - write, 0),
-                          "output": e.get("output_tokens") or 0, "sleeps": False})
+                          "output": e.get("output_tokens") or 0, "sleeps": False, "job_start": False,
+                          "job_wait": False})
         elif e.get("kind") == "tool_call" and calls:
-            # The command this model call issued. A "sleep N" in it means the model chose to wait.
+            # The command this model call issued. A "sleep N" in it means the model chose to wait; `fh-job` is the
+            # fork's job command (github.com/kluyg/FreeHand), whose `wait` is ended by the job itself.
+            args = e.get("args")
             try:
-                command = json.loads(e.get("args") or "{}").get("command", "")
+                command = (args if isinstance(args, dict) else json.loads(args or "{}")).get("command", "")
             except (ValueError, AttributeError):
-                command = str(e.get("args"))
+                command = str(args)
             if re.search(r"\bsleep \d+", command):
                 calls[-1]["sleeps"] = True
+            if re.search(r"fh-job\S* start\b", command):
+                calls[-1]["job_start"] = True
+            if re.search(r"fh-job\S* wait\b", command):
+                calls[-1]["job_wait"] = True
     return calls
+
+
+def freehand_keepalives(run):
+    """The fork's prompt-cache refreshes while a command ran: (sent, accepted, hits, cost)."""
+    sent = [e for e in jsonl(run / "freehand-session" / "log" / "journal.jsonl") if e.get("kind") == "cache_keepalive"]
+    ok = [e for e in sent if e.get("ok")]
+    return len(sent), len(ok), sum(1 for e in ok if e.get("hit")), sum(e.get("cost_usd") or 0 for e in ok)
 
 
 def claude_calls(run):
@@ -153,6 +167,9 @@ def read_run(task, run):
                          if isinstance(c, dict) and c.get("type") == "tool_use")
         ctx_edits = ""
     recomputed = uncached * PRICE["input"] + write * PRICE["cache_write"] + read * PRICE["cache_read"] + out * PRICE["output"]
+    ka_sent, ka_ok, ka_hits, ka_cost = freehand_keepalives(run) if harness == "freehand" else ("", "", "", "")
+    # A call after a long wait that still read its context from the cache: what writing it again would have added.
+    kept = [c for c in calls if c["after_long_gap"] and not c["miss"]]
     misses = [c for c in calls if c["miss"] and c["after_long_gap"]]
     try:
         denied = sum(1 for line in (run / "egress.log").read_text(errors="replace").splitlines() if "DENIED" in line)
@@ -174,6 +191,12 @@ def read_run(task, run):
         "cache_misses_after_wait": len(misses),
         "cache_misses_any": sum(1 for c in calls if c["miss"]),
         "calls_with_sleep": sum(1 for c in calls if c.get("sleeps")) if harness == "freehand" else "",
+        "jobs_started": sum(1 for c in calls if c.get("job_start")) if harness == "freehand" else "",
+        "calls_with_job_wait": sum(1 for c in calls if c.get("job_wait")) if harness == "freehand" else "",
+        "cache_keepalives": ka_sent, "cache_keepalives_ok": ka_ok, "cache_keepalive_hits": ka_hits,
+        "cache_keepalive_usd": round(ka_cost, 4) if ka_cost != "" else "",
+        "rewrites_avoided_usd": round(sum(c["read"] for c in kept) * (PRICE["cache_write"] - PRICE["cache_read"]), 4),
+        "graded": grade.get("resolved") is not None,
         "cache_miss_usd": round(sum(c["write"] for c in misses) * PRICE["cache_write"], 4),
         # What the same tokens would have cost had those calls read them from the cache instead.
         "cache_miss_as_hit_usd": round(sum(c["write"] for c in misses) * PRICE["cache_read"], 4),
@@ -207,37 +230,57 @@ def med(rows, key):
     return statistics.median(r[key] for r in rows)
 
 
-def waitcap_section(rows, totals):
-    """Follow-up: Freehand on task 2 again, with one prompt paragraph capping any single wait at 4 minutes."""
+def followup_runs(pattern, label, stem):
+    """Read one follow-up's runs on task 2 and write its two CSV files."""
     task = "task-2-stale-consumer-delete"
-    wrows, wcalls = [], []
-    for run in sorted((ROOT / task / "runs").glob("freehand-*-w[0-9]*")):
+    frows, fcalls = [], []
+    for run in sorted((ROOT / task / "runs").glob(pattern)):
         row, calls = read_run(task, run)
-        wrows.append(row)
+        frows.append(row)
         for c in calls:
-            wcalls.append({"task": row["task"], "harness": "freehand-waitcap", "run": row["run"], "call": c["n"],
+            fcalls.append({"task": row["task"], "harness": label, "run": row["run"], "call": c["n"],
                            "gap_since_previous_call_s": c["gap_s"], "cache_read_tokens": c["read"],
                            "cache_write_tokens": c["write"], "uncached_input_tokens": c["uncached"],
-                           "after_wait_over_5min": c["after_long_gap"], "cache_miss": c["miss"]})
+                           "after_wait_over_5min": c["after_long_gap"], "cache_miss": c["miss"],
+                           "job_wait": c.get("job_wait", False)})
+    for name_, data in ((f"{stem}_runs.csv", frows), (f"{stem}_calls.csv", fcalls)):
+        if data:
+            with open(OUT / name_, "w", newline="") as fh:
+                w = csv.DictWriter(fh, fieldnames=list(data[0]))
+                w.writeheader()
+                w.writerows(data)
+    return frows
+
+
+def resolved_text(g):
+    graded = [r for r in g if r["graded"]]
+    pending = len(g) - len(graded)
+    return f"{sum(r['resolved'] for r in graded)} of {len(graded)}" + (f" ({pending} not graded)" if pending else "")
+
+
+def waitcap_section(rows, totals):
+    """Follow-ups on task 2: Freehand with a prompt paragraph capping waits at 4 minutes, and a fork of Freehand that
+    wakes the model when a job ends and keeps the prompt cache warm while a command runs."""
+    wrows = followup_runs("freehand-*-w[0-9]*", "freehand-waitcap", "waitcap")
+    krows = followup_runs("freehand-*-wake[0-9]*", "freehand-fork", "wake")
     if not wrows:
         return []
-    for name_, data in (("waitcap_runs.csv", wrows), ("waitcap_calls.csv", wcalls)):
-        with open(OUT / name_, "w", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=list(data[0]))
-            w.writeheader()
-            w.writerows(data)
     groups = [("Freehand, original prompt", [r for r in rows if r["task"] == "Task 2" and r["harness"] == "freehand"]),
-              ("Freehand, 4 minute cap on waits", wrows),
-              ("Claude Code, original prompt", [r for r in rows if r["task"] == "Task 2" and r["harness"] == "claude"])]
-    md = ["## Follow-up: Freehand with a 4 minute cap on waits (task 2)", "",
-          "Same task, image and model. The prompt gains one paragraph (`task/prompt_waitcap.md`) telling the model to keep any "
-          "single wait under 4 minutes and poll a background job instead. These three runs were made about seven hours after "
-          "the originals and were not interleaved with them.", "",
+              ("Freehand, 4 minute cap on waits", wrows)]
+    if krows:
+        groups.append(("Freehand fork: jobs and cache keep-alive", krows))
+    groups.append(("Claude Code, original prompt", [r for r in rows if r["task"] == "Task 2" and r["harness"] == "claude"]))
+    md = ["## Follow-ups on task 2", "",
+          "Same task, model and settings in every row. \"4 minute cap\": the prompt gains one paragraph "
+          "(`task/prompt_waitcap.md`) telling the model to keep any single wait under 4 minutes and poll a background "
+          "job instead. \"Fork\": the original prompt, run in an image whose Freehand is "
+          "github.com/kluyg/FreeHand (branch wake-on-job-exit, based on 0.1.5; the other Freehand rows are 0.1.4). "
+          "The follow-ups were run hours or days after the originals and were not interleaved with them.", "",
           "| Runs | Resolved | Time per run (min) | Cost per run ($) | Total time (min) | Total cost ($) | Longest gap between calls (s) "
           "| Gaps > 5 min | Cache misses | Time in gaps > 2 min (min) | Model calls | Output tokens |",
           "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for label, g in groups:
-        md.append(f"| {label} | {sum(r['resolved'] for r in g)} of {len(g)} | {', '.join(str(r['wall_min']) for r in g)} "
+        md.append(f"| {label} | {resolved_text(g)} | {', '.join(str(r['wall_min']) for r in g)} "
                   f"| {', '.join(format(r['cost_usd'], '.2f') for r in g)} | {sum(r['wall_min'] for r in g):.1f} "
                   f"| {sum(r['cost_exact_usd'] for r in g):.2f} | {max(r['longest_wait_s'] for r in g)} "
                   f"| {sum(r['waits_over_5min'] for r in g)} | {sum(r['cache_misses_any'] for r in g)} "
@@ -247,7 +290,8 @@ def waitcap_section(rows, totals):
     predicted = sum(r["cost_exact_usd"] - r["cache_miss_usd"] + r["cache_miss_as_hit_usd"] for r in orig)
     measured = sum(r["cost_exact_usd"] for r in wrows)
     md += ["", f"The arithmetic above predicted ${predicted:.2f} for Freehand's three task 2 runs had their long waits hit the "
-               f"cache. The runs with the cap cost ${measured:.2f}.", ""]
+               f"cache. The runs with the cap cost ${measured:.2f}"
+               + (f", and the runs with the fork ${sum(r['cost_exact_usd'] for r in krows):.2f}." if krows else "."), ""]
 
     def tot(g, key):
         return sum(r[key] for r in g)
@@ -261,17 +305,40 @@ def waitcap_section(rows, totals):
          - (tot(orig, "cache_write_tokens") * PRICE["cache_write"] - miss)),
         ("Uncached input", (tot(wrows, "uncached_input_tokens") - tot(orig, "uncached_input_tokens")) * PRICE["input"]),
     ]
-    md += ["### Why the saving was smaller than predicted", "",
+    md += ["### The 4 minute cap: why the saving was smaller than predicted", "",
            "Change in Freehand's task 2 bill, capped runs minus original runs, by line item:", "",
            "| Line item | Change ($) |", "|---|---|"]
     md += [f"| {label} | {value:+.2f} |" for label, value in parts]
     md += [f"| **Net** | **{sum(v for _, v in parts):+.2f}** |", "",
            "| Runs | Model calls | Calls whose command sleeps | Test lines added per run | Source lines added per run |",
            "|---|---|---|---|---|"]
-    for label, g in groups[:2]:
+    for label, g in groups[:-1]:
         md.append(f"| {label} | {tot(g, 'model_calls')} | {tot(g, 'calls_with_sleep')} "
                   f"| {', '.join(str(r['test_added']) for r in g)} | {', '.join(str(r['src_added']) for r in g)} |")
     md.append("")
+    if krows:
+        md += ["### The fork: how it waited, and what keeping the cache warm cost", "",
+               "The model starts a long command with `fh-job start` and blocks in `fh-job wait`, which returns when the "
+               "job exits. While any command runs, the harness re-reads the prompt cache every 240 seconds "
+               "(a keep-alive). \"Rewrites avoided\" prices the context each call after a wait of more than 5 minutes "
+               "read from the cache at the difference between a cache write and a cache read.", "",
+               "| Run | Resolved | Time (min) | Cost ($) | Model calls | Jobs started | Calls waiting on a job | Calls that sleep "
+               "| Longest gap (s) | Gaps > 5 min | Cache misses | Keep-alives sent / hit | Keep-alive cost ($) "
+               "| Rewrites avoided ($) |",
+               "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+        for r in krows:
+            md.append(f"| {r['run']} | {'yes' if r['resolved'] else 'no' if r['graded'] else 'not graded'} "
+                      f"| {r['wall_min']} | {r['cost_usd']:.2f} | {r['model_calls']} | {r['jobs_started']} "
+                      f"| {r['calls_with_job_wait']} | {r['calls_with_sleep']} | {r['longest_wait_s']} "
+                      f"| {r['waits_over_5min']} | {r['cache_misses_any']} "
+                      f"| {r['cache_keepalives']} / {r['cache_keepalive_hits']} | {r['cache_keepalive_usd']:.2f} "
+                      f"| {r['rewrites_avoided_usd']:.2f} |")
+        md += [f"| **Total** | {resolved_text(krows)} | {tot(krows, 'wall_min'):.1f} | {tot(krows, 'cost_exact_usd'):.2f} "
+               f"| {tot(krows, 'model_calls')} | {tot(krows, 'jobs_started')} | {tot(krows, 'calls_with_job_wait')} "
+               f"| {tot(krows, 'calls_with_sleep')} | {max(r['longest_wait_s'] for r in krows)} "
+               f"| {tot(krows, 'waits_over_5min')} | {tot(krows, 'cache_misses_any')} "
+               f"| {tot(krows, 'cache_keepalives')} / {tot(krows, 'cache_keepalive_hits')} "
+               f"| {tot(krows, 'cache_keepalive_usd'):.2f} | {tot(krows, 'rewrites_avoided_usd'):.2f} |", ""]
     return md
 
 

@@ -7,6 +7,7 @@
 #   bash /mnt/c/path/to/this/folder/go.sh waitcap  # follow-up: Freehand x3 with a 4 minute cap on waits in the prompt
 #   bash /mnt/c/path/to/this/folder/go.sh wake-setup  # build the image with the Freehand fork (free)
 #   bash /mnt/c/path/to/this/folder/go.sh wake     # follow-up: Freehand fork x3, original prompt (builds the image if needed)
+#   bash /mnt/c/path/to/this/folder/go.sh grade    # grade runs that have a patch but no verdict, e.g. after an interruption (free)
 # It copies the kit to a folder of the same name in your WSL home (Linux filesystem, where Docker mounts behave), runs the step there,
 # and mirrors logs and results back next to this file so they can be read from Windows.
 set -uo pipefail
@@ -92,10 +93,21 @@ case "$step" in
     ./scripts/run_wake.sh 2>&1 | tee -a "$DST/wake.log"
     finish $?
     ;;
+  grade)
+    found=0
+    for d in "$DST"/runs/*-r[0-9]* "$DST"/runs/*-w[0-9]* "$DST"/runs/*-wake[0-9]*; do
+      [ -f "$d/agent.patch" ] && [ ! -f "$d/grade.json" ] || continue
+      found=1
+      say "grading $(basename "$d")"
+      ./scripts/grade.sh "$d" 2>&1 | tee -a "$DST/grade.log"
+    done
+    [ "$found" = 1 ] || echo "every run already has a verdict"
+    finish 0
+    ;;
   report)
     python3 scripts/report.py 2>&1 | tee "$DST/report.log"
     finish $?
     ;;
   *)
-    echo "usage: go.sh setup|smoke|run|report|waitcap|wake-setup|wake"; finish 2 ;;
+    echo "usage: go.sh setup|smoke|run|report|waitcap|wake-setup|wake|grade"; finish 2 ;;
 esac

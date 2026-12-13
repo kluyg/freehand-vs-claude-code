@@ -1,0 +1,60 @@
+{
+  "status": "graded",
+  "patch_mode": "full",
+  "heldout_test": "TestHeldOutMetaStaleConsumerRemoval",
+  "heldout_passed": 3,
+  "heldout_runs": 3,
+  "heldout_ok": true,
+  "heldout_subtests_total": 12,
+  "heldout_subtests_ok": 12,
+  "heldout_subtests_failing": [],
+  "regression_passed": [
+    "TestJetStreamClusterConsumerRecreateChangesRaftGroup",
+    "TestJetStreamClusterMetaCatchupRespondsToStagedRequests",
+    "TestJetStreamClusterMetaRecoveryAddAndUpdateStream",
+    "TestJetStreamClusterMetaRecoveryConsumerCreateAndRemove",
+    "TestJetStreamClusterMetaRecoveryLogic",
+    "TestJetStreamClusterMetaRecoveryRecreateConsumer",
+    "TestJetStreamClusterMetaRecoveryRecreateFileStreamAsMemory",
+    "TestJetStreamClusterMetaRecoveryRecreateStream",
+    "TestJetStreamClusterMetaRecoverySnapshotReconcilesStagedUpdates",
+    "TestJetStreamClusterMetaRecoveryUpdatesDeletesConsumers",
+    "TestJetStreamClusterMetaSnapshotConsumerDeleteConsistency",
+    "TestJetStreamClusterMetaSnapshotIdempotentCreatePreservesStream",
+    "TestJetStreamClusterMetaSnapshotPreservesConsumersOnStreamUpdate",
+    "TestJetStreamClusterMetaSnapshotReCreateConsistency",
+    "TestJetStreamClusterMetaSnapshotRecoveryRecreateStream",
+    "TestJetStreamClusterMetaSnapshotRecoveryScaleConsumer",
+    "TestJetStreamClusterMetaSnapshotRecoveryScaleStream",
+    "TestJetStreamClusterMetaSnapshotsAndCatchup",
+    "TestJetStreamClusterMetaSnapshotsMultiChange",
+    "TestJetStreamClusterRaftCatchupSignalsMetaRecovery",
+    "TestJetStreamClusterRaftCatchupSignalsMetaRecoveryRecreateConsumer",
+    "TestJetStreamClusterRaftCatchupSignalsMetaRecoveryRecreateConsumerRemoved",
+    "TestJetStreamClusterRaftCatchupSignalsMetaRecoveryRecreateStream",
+    "TestJetStreamClusterRaftCatchupSignalsMetaRecoveryRecreateStreamRemoved",
+    "TestJetStreamClusterRecreateConsumerFromMetaSnapshot",
+    "TestJetStreamClusterStreamRecreateChangesRaftGroup"
+  ],
+  "regression_failed": [],
+  "regression_flaky": [],
+  "regression_ok": true,
+  "files_changed": [
+    "server/jetstream_cluster.go",
+    "server/jetstream_cluster_4_test.go"
+  ],
+  "source_files_changed": [
+    "server/jetstream_cluster.go"
+  ],
+  "test_files_changed": [
+    "server/jetstream_cluster_4_test.go"
+  ],
+  "tests_added": [
+    "TestJetStreamClusterMetaSnapshotStaleConsumerRemoval",
+    "TestJetStreamClusterRaftCatchupSignalsMetaRecoveryStaleConsumerRemoval",
+    "TestJetStreamClusterMetaRecoveryStaleConsumerRemoval"
+  ],
+  "lines_added": 445,
+  "lines_removed": 14,
+  "resolved": true
+}

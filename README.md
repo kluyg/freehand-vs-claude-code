@@ -114,6 +114,64 @@ All of these numbers come from `analysis/summarize.py`; see the follow-up sectio
 [results/summary.md](results/summary.md), [results/waitcap_runs.csv](results/waitcap_runs.csv) and
 [results/waitcap_calls.csv](results/waitcap_calls.csv).
 
+## Second follow-up: a Freehand that wakes the model
+
+The cap fixed the cache misses by making the model poll, and the polling cost model calls. So the
+next test changed the harness instead of the prompt. [kluyg/FreeHand](https://github.com/kluyg/FreeHand/tree/wake-on-job-exit)
+is a fork of Freehand with two additions:
+
+- **Jobs that wake the model.** `fh-job start CMD` runs a command detached, and `fh-job wait` blocks
+  until it exits and returns its exit code and the end of its log. The wait is ended by the job (a
+  lock the kernel releases), not by a timer, so the model does not have to guess a `sleep`.
+- **A prompt cache kept warm.** While any command runs, the harness re-sends the last request every
+  240 seconds asking for no reply (`max_tokens: 0`). A cache read restarts the five-minute lifetime
+  at the cache-read price.
+
+Three runs on task 2 with the original prompt, in an image that differs only in Freehand
+(`docker/Dockerfile.wake`):
+
+| Task 2, three runs each | Freehand, original | Freehand, 4 minute cap | Freehand fork | Claude Code |
+|---|---|---|---|---|
+| Bugs resolved | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+| Total cost | $14.18 | $12.91 | $11.85 | **$11.76** |
+| Cost per run | $6.96, $2.75, $4.47 | $4.30, $4.08, $4.53 | $3.99, $4.30, $3.55 | $2.95, $4.06, $4.74 |
+| Total wall time | 106.1 min | 103.2 min | 99.2 min | **59.9 min** |
+| Model calls | 83 | 123 | 92 | 90 |
+| Output tokens | 127,900 | 188,232 | 171,405 | 145,813 |
+| Longest gap between model calls | 851 s | 227 s | 1,081 s | 686 s |
+| Cache misses | 6 | 0 | 0 | 1 |
+| Calls whose command contains a `sleep` | 10 | 25 | 0 | not counted |
+
+What the fork's runs did:
+
+| Run | Time | Cost | Jobs started | Waits on a job | Keep-alives sent / hit | Keep-alive cost | Rewrites avoided |
+|---|---|---|---|---|---|---|---|
+| wake1 | 38.5 min | $3.99 | 2 | 2 | 5 / 5 | $0.12 | $2.26 |
+| wake2 | 30.7 min | $4.30 | 3 | 2 | 3 / 3 | $0.07 | $1.18 |
+| wake3 | 30.0 min | $3.55 | 1 | 1 | 3 / 3 | $0.06 | $1.05 |
+| **Total** | 99.2 min | $11.85 | 6 | 5 | 11 / 11 | $0.25 | $4.49 |
+
+- The model used the job commands without being told to: the bash tool's description names them,
+  and the prompt is the original one. It never ran `sleep` or `nohup`.
+- It waited up to 18 minutes in one command and no call missed the cache. Eleven keep-alives cost
+  $0.25. "Rewrites avoided" prices the context that each call after a wait of more than 5 minutes
+  read from the cache at the difference between a cache write and a cache read.
+- The bill fell 16% against the original Freehand runs and 8% against the capped runs, and ended
+  level with Claude Code. It is still above the $8.71 the arithmetic predicted: the fork's runs
+  wrote 34% more output tokens than the originals.
+- Wall time did not move. The model still chooses broad test sweeps and waits for them; the fork
+  makes the waiting cheap, not short.
+
+Caveats: three runs, made three days after the originals and not interleaved with anything. The
+fork is based on Freehand 0.1.5 and every other Freehand row here is 0.1.4, so the comparison
+includes upstream's changes between those versions as well as the two additions. Run 3's grading
+was interrupted when the machine slept and was finished later with `go.sh grade`; the patch and the
+agent's logs are from the run itself.
+
+To repeat it: `./scripts/build_wake.sh` then `./scripts/run_wake.sh` in the task 2 kit. The numbers
+are in the fork section of [results/summary.md](results/summary.md),
+[results/wake_runs.csv](results/wake_runs.csv) and [results/wake_calls.csv](results/wake_calls.csv).
+
 ## The two tasks
 
 | | Task 1 | Task 2 |

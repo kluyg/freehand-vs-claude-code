@@ -1,0 +1,5 @@
+--- FAIL: TestJetStreamClusterPeerRemovalAPI (0.65s)
+    jetstream_cluster_1_test.go:3558: Unexpected error: cluster member change is in progress (10202)
+FAIL
+FAIL	github.com/nats-io/nats-server/v2/server	404.989s
+FAIL
