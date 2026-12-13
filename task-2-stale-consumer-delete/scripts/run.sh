@@ -3,6 +3,7 @@
 # Usage: scripts/run.sh freehand|claude|selftest [label]
 # Keys: ANTHROPIC_API_KEY, or one key per harness (ANTHROPIC_API_KEY_FREEHAND / ANTHROPIC_API_KEY_CLAUDE)
 #       so the Console shows each harness's real bill separately.
+# RUN_IMAGE: run the harness in another image than AGENT_IMAGE (scripts/run_wake.sh). Grading always uses AGENT_IMAGE.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
 need docker
@@ -35,7 +36,7 @@ ANTHROPIC_API_KEY="$key" docker run --name "agent-$id" --network "abnet-$id" \
   -v "$KIT/scripts/in_container.sh":/task/run.sh:ro \
   -v "$run_dir":/out \
   ${extra[@]+"${extra[@]}"} \
-  "$AGENT_IMAGE" bash /task/run.sh || echo "warning: the agent container exited with an error"
+  "${RUN_IMAGE:-$AGENT_IMAGE}" bash /task/run.sh || echo "warning: the agent container exited with an error"
 
 # What the agent tried to reach. Anything DENIED here is an attempt to leave the box.
 docker exec "egress-$id" cat /var/log/squid/access.log > "$run_dir/egress.log" 2>/dev/null || true

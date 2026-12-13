@@ -1,0 +1,12 @@
+# The Freehand fork that wakes the model when a job ends, layered on the image the original runs used, so the NATS
+# snapshot, the Go build cache and Claude Code are the same bytes and only Freehand differs.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+
+ARG FREEHAND_SPEC
+
+USER root
+# Pinned to a commit, so the layer cache is right. The import fails the build if the fork did not replace 0.1.4.
+RUN /opt/freehand/bin/pip install --no-cache-dir --upgrade "${FREEHAND_SPEC}" \
+ && /opt/freehand/bin/python -c "import freehand.runtime.jobs"
+USER agent

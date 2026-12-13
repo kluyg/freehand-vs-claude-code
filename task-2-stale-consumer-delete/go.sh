@@ -5,6 +5,8 @@
 #   bash /mnt/c/path/to/this/folder/go.sh run      # the real trials
 #   bash /mnt/c/path/to/this/folder/go.sh report   # the results table
 #   bash /mnt/c/path/to/this/folder/go.sh waitcap  # follow-up: Freehand x3 with a 4 minute cap on waits in the prompt
+#   bash /mnt/c/path/to/this/folder/go.sh wake-setup  # build the image with the Freehand fork (free)
+#   bash /mnt/c/path/to/this/folder/go.sh wake     # follow-up: Freehand fork x3, original prompt (builds the image if needed)
 # It copies the kit to a folder of the same name in your WSL home (Linux filesystem, where Docker mounts behave), runs the step there,
 # and mirrors logs and results back next to this file so they can be read from Windows.
 set -uo pipefail
@@ -78,10 +80,22 @@ case "$step" in
     ./scripts/run_waitcap.sh 2>&1 | tee "$DST/waitcap.log"
     finish $?
     ;;
+  wake-setup)
+    say "building the image with the Freehand fork"
+    ./scripts/build_wake.sh 2>&1 | tee "$DST/wake-setup.log"
+    finish $?
+    ;;
+  wake)
+    need_key
+    say "building the image with the Freehand fork"
+    ./scripts/build_wake.sh 2>&1 | tee "$DST/wake.log" || finish 1
+    ./scripts/run_wake.sh 2>&1 | tee -a "$DST/wake.log"
+    finish $?
+    ;;
   report)
     python3 scripts/report.py 2>&1 | tee "$DST/report.log"
     finish $?
     ;;
   *)
-    echo "usage: go.sh setup|smoke|run|report|waitcap"; finish 2 ;;
+    echo "usage: go.sh setup|smoke|run|report|waitcap|wake-setup|wake"; finish 2 ;;
 esac

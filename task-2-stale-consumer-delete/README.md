@@ -60,3 +60,13 @@ analysis keeps them apart from the original `r1` to `r3`.
 
 Result: all three resolved the bug with no wait over 227 seconds and no cache miss, for $12.91 in
 total against $14.18 for the original three. See the top-level README and `results/summary.md`.
+
+## Second follow-up: a Freehand that wakes the model
+
+`docker/Dockerfile.wake` layers a fork of Freehand ([kluyg/FreeHand](https://github.com/kluyg/FreeHand/tree/wake-on-job-exit),
+pinned in `config.env`) on top of the image the original runs used. The fork gives the model
+`fh-job start` and `fh-job wait`, so a job's exit ends the wait instead of a guessed `sleep`, and it
+refreshes the prompt cache while any command runs. `./scripts/build_wake.sh` builds the image
+(`go.sh wake-setup`), and `./scripts/run_wake.sh` runs Freehand three times in it with the original
+prompt (`go.sh wake`). Runs are labelled `wake1` to `wake3`. Note that the fork is based on Freehand
+0.1.5 and the original runs used 0.1.4.
