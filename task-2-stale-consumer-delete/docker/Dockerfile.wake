@@ -1,6 +1,6 @@
 # The Freehand fork that wakes the model when a job ends, layered on the image the original runs used, so the NATS
 # snapshot, the Go build cache and Claude Code are the same bytes and only Freehand differs.
-ARG BASE_IMAGE
+ARG BASE_IMAGE=bugfix-ab2-agent
 FROM ${BASE_IMAGE}
 
 ARG FREEHAND_SPEC
