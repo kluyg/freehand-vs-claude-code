@@ -172,6 +172,54 @@ To repeat it: `./scripts/build_wake.sh` then `./scripts/run_wake.sh` in the task
 are in the fork section of [results/summary.md](results/summary.md),
 [results/wake_runs.csv](results/wake_runs.csv) and [results/wake_calls.csv](results/wake_calls.csv).
 
+## Third follow-up: the keep-alive after it went upstream
+
+Freehand 0.1.6 ships the keep-alive ([#715](https://github.com/microsoft/FreeHand/pull/715), from
+[issue #695](https://github.com/microsoft/FreeHand/issues/695)) and does not have the job command.
+Three more runs on task 2 with the original prompt, in an image that differs only in Freehand
+(`docker/Dockerfile.keepalive`, stock 0.1.6 from PyPI), were meant to measure the keep-alive by
+itself.
+
+| Task 2, three runs each | Freehand 0.1.4, original | Freehand fork | Freehand 0.1.6 | Claude Code |
+|---|---|---|---|---|
+| Bugs resolved | 3 of 3 | 3 of 3 | 3 of 3 | 3 of 3 |
+| Total cost | $14.18 | $11.85 | **$9.35** | $11.76 |
+| Cost per run | $6.96, $2.75, $4.47 | $3.99, $4.30, $3.55 | $2.92, $3.24, $3.19 | $2.95, $4.06, $4.74 |
+| Total wall time | 106.1 min | 99.2 min | 74.6 min | **59.9 min** |
+| Model calls | 83 | 92 | 85 | 90 |
+| Output tokens | 127,900 | 171,405 | 136,310 | 145,813 |
+| Longest gap between model calls | 851 s | 1,081 s | 293 s | 686 s |
+| Gaps over 5 minutes | 6 | 4 | 0 | 1 |
+| Cache misses | 6 | 0 | 0 | 1 |
+| Calls whose command contains a `sleep` | 10 | 0 | 15 | not counted |
+| Keep-alives sent / hit | none | 11 / 11 | 6 / 6 | none |
+| Keep-alive cost | none | $0.25 | $0.11 | none |
+| Rewrites avoided | none | $4.49 | $0.00 | none |
+
+These runs are the cheapest in the repository, and the keep-alive is not why.
+
+- **The model never waited past the cache.** In two runs its longest sleeps were 240 to 290
+  seconds, each under a 300 second command timeout it set itself. In the third no command outlived
+  the default 120 second timeout. In the 0.1.4 runs it slept up to 840 seconds. The system prompt,
+  the task text and the bash tool definition are the same in both versions.
+- **No keep-alive prevented a miss.** All six were sent 241 seconds after the previous request
+  began, and in every case the next request began 244 to 292 seconds after it, inside the
+  five-minute lifetime. They cost $0.11 and saved nothing here.
+- **The bill is what Freehand costs when nothing misses.** $9.35 is close to the $8.71 the
+  arithmetic on the original logs predicted, and each run cost about what the one original run
+  without a long nap did ($2.75).
+
+So this follow-up shows that the released keep-alive works (6 of 6 accepted and read from the
+cache) and that it is cheap when it is not needed. What it saves is measured by the fork's runs,
+where the model waited up to 18 minutes. Why the model chose shorter waits this time is not known
+from this data: three runs, made eleven days after the originals, on a Freehand 35 commits newer
+than 0.1.5.
+
+To repeat it: `./scripts/build_keepalive.sh` then `./scripts/run_keepalive.sh` in the task 2 kit.
+The numbers are in the 0.1.6 section of [results/summary.md](results/summary.md),
+[results/keepalive_runs.csv](results/keepalive_runs.csv) and
+[results/keepalive_calls.csv](results/keepalive_calls.csv).
+
 ## The two tasks
 
 | | Task 1 | Task 2 |

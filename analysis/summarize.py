@@ -3,11 +3,14 @@
 
 Reads   task-*/runs/<harness>-<timestamp>-r<N>/{meta.json,grade.json,events.jsonl,agent.patch,egress.log}
         task-2-*/runs/freehand-<timestamp>-w<N>/...  the follow-up runs with a 4 minute cap on waits in the prompt
+        task-2-*/runs/freehand-<timestamp>-wake<N>/...  the follow-up runs on the Freehand fork (jobs and keep-alive)
+        task-2-*/runs/freehand-<timestamp>-ka<N>/...  the follow-up runs on stock Freehand 0.1.6 (keep-alive only)
         and, for Freehand, freehand-session/log/journal.jsonl (per-call timing and token counts).
 Writes  results/runs.csv      one row per run
         results/calls.csv     one row per model call: gap since the previous call, cache read/write
         results/summary.md    the tables used in the README and the post
         results/waitcap_runs.csv, results/waitcap_calls.csv   the same two tables for the follow-up runs
+        results/wake_runs.csv, results/wake_calls.csv, results/keepalive_runs.csv, results/keepalive_calls.csv   likewise
 
 Standard library only:  python3 analysis/summarize.py
 """
@@ -258,23 +261,54 @@ def resolved_text(g):
     return f"{sum(r['resolved'] for r in graded)} of {len(graded)}" + (f" ({pending} not graded)" if pending else "")
 
 
+def wait_table(g):
+    """One row per run: how the model waited, what the cache did, and what the keep-alives cost."""
+    def tot(key):
+        return sum(r[key] for r in g)
+
+    md = ["| Run | Resolved | Time (min) | Cost ($) | Model calls | Jobs started | Calls waiting on a job | Calls that sleep "
+          "| Longest gap (s) | Gaps > 5 min | Cache misses | Keep-alives sent / hit | Keep-alive cost ($) "
+          "| Rewrites avoided ($) |",
+          "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in g:
+        md.append(f"| {r['run']} | {'yes' if r['resolved'] else 'no' if r['graded'] else 'not graded'} "
+                  f"| {r['wall_min']} | {r['cost_usd']:.2f} | {r['model_calls']} | {r['jobs_started']} "
+                  f"| {r['calls_with_job_wait']} | {r['calls_with_sleep']} | {r['longest_wait_s']} "
+                  f"| {r['waits_over_5min']} | {r['cache_misses_any']} "
+                  f"| {r['cache_keepalives']} / {r['cache_keepalive_hits']} | {r['cache_keepalive_usd']:.2f} "
+                  f"| {r['rewrites_avoided_usd']:.2f} |")
+    md += [f"| **Total** | {resolved_text(g)} | {tot('wall_min'):.1f} | {tot('cost_exact_usd'):.2f} "
+           f"| {tot('model_calls')} | {tot('jobs_started')} | {tot('calls_with_job_wait')} "
+           f"| {tot('calls_with_sleep')} | {max(r['longest_wait_s'] for r in g)} "
+           f"| {tot('waits_over_5min')} | {tot('cache_misses_any')} "
+           f"| {tot('cache_keepalives')} / {tot('cache_keepalive_hits')} "
+           f"| {tot('cache_keepalive_usd'):.2f} | {tot('rewrites_avoided_usd'):.2f} |", ""]
+    return md
+
+
 def waitcap_section(rows, totals):
-    """Follow-ups on task 2: Freehand with a prompt paragraph capping waits at 4 minutes, and a fork of Freehand that
-    wakes the model when a job ends and keeps the prompt cache warm while a command runs."""
+    """Follow-ups on task 2: Freehand with a prompt paragraph capping waits at 4 minutes, a fork of Freehand that
+    wakes the model when a job ends and keeps the prompt cache warm while a command runs, and stock Freehand 0.1.6,
+    which took the keep-alive upstream and has no job command."""
     wrows = followup_runs("freehand-*-w[0-9]*", "freehand-waitcap", "waitcap")
     krows = followup_runs("freehand-*-wake[0-9]*", "freehand-fork", "wake")
+    arows = followup_runs("freehand-*-ka[0-9]*", "freehand-0.1.6", "keepalive")
     if not wrows:
         return []
     groups = [("Freehand, original prompt", [r for r in rows if r["task"] == "Task 2" and r["harness"] == "freehand"]),
               ("Freehand, 4 minute cap on waits", wrows)]
     if krows:
         groups.append(("Freehand fork: jobs and cache keep-alive", krows))
+    if arows:
+        groups.append(("Freehand 0.1.6: cache keep-alive only", arows))
     groups.append(("Claude Code, original prompt", [r for r in rows if r["task"] == "Task 2" and r["harness"] == "claude"]))
     md = ["## Follow-ups on task 2", "",
           "Same task, model and settings in every row. \"4 minute cap\": the prompt gains one paragraph "
           "(`task/prompt_waitcap.md`) telling the model to keep any single wait under 4 minutes and poll a background "
           "job instead. \"Fork\": the original prompt, run in an image whose Freehand is "
-          "github.com/kluyg/FreeHand (branch wake-on-job-exit, based on 0.1.5; the other Freehand rows are 0.1.4). "
+          "github.com/kluyg/FreeHand (branch wake-on-job-exit, based on 0.1.5; the first two Freehand rows are 0.1.4). "
+          "\"0.1.6\": the original prompt, run in an image whose Freehand is the stock PyPI release 0.1.6, the first "
+          "with the keep-alive (upstream #715); it has no job command. "
           "The follow-ups were run hours or days after the originals and were not interleaved with them.", "",
           "| Runs | Resolved | Time per run (min) | Cost per run ($) | Total time (min) | Total cost ($) | Longest gap between calls (s) "
           "| Gaps > 5 min | Cache misses | Time in gaps > 2 min (min) | Model calls | Output tokens |",
@@ -291,7 +325,9 @@ def waitcap_section(rows, totals):
     measured = sum(r["cost_exact_usd"] for r in wrows)
     md += ["", f"The arithmetic above predicted ${predicted:.2f} for Freehand's three task 2 runs had their long waits hit the "
                f"cache. The runs with the cap cost ${measured:.2f}"
-               + (f", and the runs with the fork ${sum(r['cost_exact_usd'] for r in krows):.2f}." if krows else "."), ""]
+               + (f", the runs with the fork ${sum(r['cost_exact_usd'] for r in krows):.2f}" if krows else "")
+               + (f", the runs on Freehand 0.1.6 ${sum(r['cost_exact_usd'] for r in arows):.2f}" if arows else "")
+               + ".", ""]
 
     def tot(g, key):
         return sum(r[key] for r in g)
@@ -321,24 +357,14 @@ def waitcap_section(rows, totals):
                "The model starts a long command with `fh-job start` and blocks in `fh-job wait`, which returns when the "
                "job exits. While any command runs, the harness re-reads the prompt cache every 240 seconds "
                "(a keep-alive). \"Rewrites avoided\" prices the context each call after a wait of more than 5 minutes "
-               "read from the cache at the difference between a cache write and a cache read.", "",
-               "| Run | Resolved | Time (min) | Cost ($) | Model calls | Jobs started | Calls waiting on a job | Calls that sleep "
-               "| Longest gap (s) | Gaps > 5 min | Cache misses | Keep-alives sent / hit | Keep-alive cost ($) "
-               "| Rewrites avoided ($) |",
-               "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
-        for r in krows:
-            md.append(f"| {r['run']} | {'yes' if r['resolved'] else 'no' if r['graded'] else 'not graded'} "
-                      f"| {r['wall_min']} | {r['cost_usd']:.2f} | {r['model_calls']} | {r['jobs_started']} "
-                      f"| {r['calls_with_job_wait']} | {r['calls_with_sleep']} | {r['longest_wait_s']} "
-                      f"| {r['waits_over_5min']} | {r['cache_misses_any']} "
-                      f"| {r['cache_keepalives']} / {r['cache_keepalive_hits']} | {r['cache_keepalive_usd']:.2f} "
-                      f"| {r['rewrites_avoided_usd']:.2f} |")
-        md += [f"| **Total** | {resolved_text(krows)} | {tot(krows, 'wall_min'):.1f} | {tot(krows, 'cost_exact_usd'):.2f} "
-               f"| {tot(krows, 'model_calls')} | {tot(krows, 'jobs_started')} | {tot(krows, 'calls_with_job_wait')} "
-               f"| {tot(krows, 'calls_with_sleep')} | {max(r['longest_wait_s'] for r in krows)} "
-               f"| {tot(krows, 'waits_over_5min')} | {tot(krows, 'cache_misses_any')} "
-               f"| {tot(krows, 'cache_keepalives')} / {tot(krows, 'cache_keepalive_hits')} "
-               f"| {tot(krows, 'cache_keepalive_usd'):.2f} | {tot(krows, 'rewrites_avoided_usd'):.2f} |", ""]
+               "read from the cache at the difference between a cache write and a cache read.", ""]
+        md += wait_table(krows)
+    if arows:
+        md += ["### Freehand 0.1.6: the keep-alive without the job command", "",
+               "Stock Freehand 0.1.6 re-reads the prompt cache every 240 seconds while a command runs, and gives the "
+               "model nothing new: the system prompt and the bash tool are those of 0.1.5. Any wait is the model's "
+               "own `sleep` or a long foreground command. Columns as in the table above.", ""]
+        md += wait_table(arows)
     return md
 
 

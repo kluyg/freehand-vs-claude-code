@@ -59,16 +59,17 @@ Input tokens sent to answer a one-line question (the smoke test), before any wor
 
 ## Follow-ups on task 2
 
-Same task, model and settings in every row. "4 minute cap": the prompt gains one paragraph (`task/prompt_waitcap.md`) telling the model to keep any single wait under 4 minutes and poll a background job instead. "Fork": the original prompt, run in an image whose Freehand is github.com/kluyg/FreeHand (branch wake-on-job-exit, based on 0.1.5; the other Freehand rows are 0.1.4). The follow-ups were run hours or days after the originals and were not interleaved with them.
+Same task, model and settings in every row. "4 minute cap": the prompt gains one paragraph (`task/prompt_waitcap.md`) telling the model to keep any single wait under 4 minutes and poll a background job instead. "Fork": the original prompt, run in an image whose Freehand is github.com/kluyg/FreeHand (branch wake-on-job-exit, based on 0.1.5; the first two Freehand rows are 0.1.4). "0.1.6": the original prompt, run in an image whose Freehand is the stock PyPI release 0.1.6, the first with the keep-alive (upstream #715); it has no job command. The follow-ups were run hours or days after the originals and were not interleaved with them.
 
 | Runs | Resolved | Time per run (min) | Cost per run ($) | Total time (min) | Total cost ($) | Longest gap between calls (s) | Gaps > 5 min | Cache misses | Time in gaps > 2 min (min) | Model calls | Output tokens |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | Freehand, original prompt | 3 of 3 | 50.8, 18.5, 36.8 | 6.96, 2.75, 4.47 | 106.1 | 14.18 | 851 | 6 | 6 | 75.0 | 83 | 127,900 |
 | Freehand, 4 minute cap on waits | 3 of 3 | 28.0, 38.1, 37.1 | 4.30, 4.08, 4.53 | 103.2 | 12.91 | 227 | 0 | 0 | 54.7 | 123 | 188,232 |
 | Freehand fork: jobs and cache keep-alive | 3 of 3 | 38.5, 30.7, 30.0 | 3.99, 4.30, 3.55 | 99.2 | 11.85 | 1081 | 4 | 0 | 62.2 | 92 | 171,405 |
+| Freehand 0.1.6: cache keep-alive only | 3 of 3 | 18.5, 28.5, 27.6 | 2.92, 3.24, 3.19 | 74.6 | 9.35 | 293 | 0 | 0 | 30.9 | 85 | 136,310 |
 | Claude Code, original prompt | 3 of 3 | 13.5, 19.9, 26.5 | 2.95, 4.06, 4.74 | 59.9 | 11.76 | 686 | 1 | 1 | 24.3 | 90 | 145,813 |
 
-The arithmetic above predicted $8.71 for Freehand's three task 2 runs had their long waits hit the cache. The runs with the cap cost $12.91, and the runs with the fork $11.85.
+The arithmetic above predicted $8.71 for Freehand's three task 2 runs had their long waits hit the cache. The runs with the cap cost $12.91, the runs with the fork $11.85, the runs on Freehand 0.1.6 $9.35.
 
 ### The 4 minute cap: why the saving was smaller than predicted
 
@@ -88,6 +89,7 @@ Change in Freehand's task 2 bill, capped runs minus original runs, by line item:
 | Freehand, original prompt | 83 | 10 | 279, 254, 291 | 40, 92, 33 |
 | Freehand, 4 minute cap on waits | 123 | 25 | 489, 305, 331 | 61, 82, 59 |
 | Freehand fork: jobs and cache keep-alive | 92 | 0 | 398, 407, 290 | 47, 68, 77 |
+| Freehand 0.1.6: cache keep-alive only | 85 | 15 | 264, 264, 254 | 48, 62, 54 |
 
 ### The fork: how it waited, and what keeping the cache warm cost
 
@@ -99,6 +101,17 @@ The model starts a long command with `fh-job start` and blocks in `fh-job wait`,
 | wake2 | yes | 30.7 | 4.30 | 29 | 3 | 2 | 0 | 796 | 1 | 0 | 3 / 3 | 0.07 | 1.18 |
 | wake3 | yes | 30.0 | 3.55 | 31 | 1 | 1 | 0 | 812 | 1 | 0 | 3 / 3 | 0.06 | 1.05 |
 | **Total** | 3 of 3 | 99.2 | 11.85 | 92 | 6 | 5 | 0 | 1081 | 4 | 0 | 11 / 11 | 0.25 | 4.49 |
+
+### Freehand 0.1.6: the keep-alive without the job command
+
+Stock Freehand 0.1.6 re-reads the prompt cache every 240 seconds while a command runs, and gives the model nothing new: the system prompt and the bash tool are those of 0.1.5. Any wait is the model's own `sleep` or a long foreground command. Columns as in the table above.
+
+| Run | Resolved | Time (min) | Cost ($) | Model calls | Jobs started | Calls waiting on a job | Calls that sleep | Longest gap (s) | Gaps > 5 min | Cache misses | Keep-alives sent / hit | Keep-alive cost ($) | Rewrites avoided ($) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ka1 | yes | 18.5 | 2.92 | 27 | 0 | 0 | 2 | 244 | 0 | 0 | 2 / 2 | 0.04 | 0.00 |
+| ka2 | yes | 28.5 | 3.24 | 24 | 0 | 0 | 4 | 293 | 0 | 0 | 4 / 4 | 0.07 | 0.00 |
+| ka3 | yes | 27.6 | 3.19 | 34 | 0 | 0 | 9 | 122 | 0 | 0 | 0 / 0 | 0.00 | 0.00 |
+| **Total** | 3 of 3 | 74.6 | 9.35 | 85 | 0 | 0 | 15 | 293 | 0 | 0 | 6 / 6 | 0.11 | 0.00 |
 
 ## Checks
 
