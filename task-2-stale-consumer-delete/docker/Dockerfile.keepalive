@@ -1,0 +1,13 @@
+# Stock Freehand from PyPI at a newer version, layered on the image the original runs used, so the NATS snapshot,
+# the Go build cache and Claude Code are the same bytes and only Freehand differs. 0.1.6 is the first release that
+# keeps the Anthropic prompt cache warm while a command runs. It has no job command.
+ARG BASE_IMAGE=bugfix-ab2-agent
+FROM ${BASE_IMAGE}
+
+ARG FREEHAND_VERSION
+
+USER root
+# The checks fail the build if the upgrade did not take, or if this is somehow the fork (which has runtime/jobs.py).
+RUN /opt/freehand/bin/pip install --no-cache-dir --upgrade "freehand-ai==${FREEHAND_VERSION}" \
+ && /opt/freehand/bin/python -c "import freehand, importlib.util as u; assert freehand.__version__ == '${FREEHAND_VERSION}', freehand.__version__; assert u.find_spec('freehand.runtime.jobs') is None, 'this is the fork'"
+USER agent

@@ -7,6 +7,8 @@
 #   bash /mnt/c/path/to/this/folder/go.sh waitcap  # follow-up: Freehand x3 with a 4 minute cap on waits in the prompt
 #   bash /mnt/c/path/to/this/folder/go.sh wake-setup  # build the image with the Freehand fork (free)
 #   bash /mnt/c/path/to/this/folder/go.sh wake     # follow-up: Freehand fork x3, original prompt (builds the image if needed)
+#   bash /mnt/c/path/to/this/folder/go.sh keepalive-setup  # build the image with stock Freehand 0.1.6 (free)
+#   bash /mnt/c/path/to/this/folder/go.sh keepalive  # follow-up: stock Freehand 0.1.6 x3, original prompt (builds the image if needed)
 #   bash /mnt/c/path/to/this/folder/go.sh grade    # grade runs that have a patch but no verdict, e.g. after an interruption (free)
 # It copies the kit to a folder of the same name in your WSL home (Linux filesystem, where Docker mounts behave), runs the step there,
 # and mirrors logs and results back next to this file so they can be read from Windows.
@@ -49,6 +51,7 @@ need_key() {
   if [ -z "${ANTHROPIC_API_KEY:-}" ] && { [ -z "${ANTHROPIC_API_KEY_FREEHAND:-}" ] || [ -z "${ANTHROPIC_API_KEY_CLAUDE:-}" ]; }; then
     echo "No API key in this shell. Run:  export ANTHROPIC_API_KEY=...   then run this step again."
     printf '%s step=%s exit=no-key\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$step" >> "$SRC/status.txt"
+    [ -n "${mirror_pid:-}" ] && kill "$mirror_pid" 2>/dev/null   # or the mirror loop outlives this script
     exit 1
   fi
 }
@@ -93,9 +96,22 @@ case "$step" in
     ./scripts/run_wake.sh 2>&1 | tee -a "$DST/wake.log"
     finish $?
     ;;
+  keepalive-setup)
+    say "building the image with stock Freehand $(. "$DST/config.env"; echo "$KEEPALIVE_FREEHAND_VERSION")"
+    ./scripts/build_keepalive.sh 2>&1 | tee "$DST/keepalive-setup.log"
+    finish "${PIPESTATUS[0]}"
+    ;;
+  keepalive)
+    need_key
+    say "building the image with stock Freehand $(. "$DST/config.env"; echo "$KEEPALIVE_FREEHAND_VERSION")"
+    ./scripts/build_keepalive.sh 2>&1 | tee "$DST/keepalive.log"
+    [ "${PIPESTATUS[0]}" = 0 ] || finish 1
+    ./scripts/run_keepalive.sh 2>&1 | tee -a "$DST/keepalive.log"
+    finish "${PIPESTATUS[0]}"
+    ;;
   grade)
     found=0
-    for d in "$DST"/runs/*-r[0-9]* "$DST"/runs/*-w[0-9]* "$DST"/runs/*-wake[0-9]*; do
+    for d in "$DST"/runs/*-r[0-9]* "$DST"/runs/*-w[0-9]* "$DST"/runs/*-wake[0-9]* "$DST"/runs/*-ka[0-9]*; do
       [ -f "$d/agent.patch" ] && [ ! -f "$d/grade.json" ] || continue
       found=1
       say "grading $(basename "$d")"
@@ -109,5 +125,5 @@ case "$step" in
     finish $?
     ;;
   *)
-    echo "usage: go.sh setup|smoke|run|report|waitcap|wake-setup|wake|grade"; finish 2 ;;
+    echo "usage: go.sh setup|smoke|run|report|waitcap|wake-setup|wake|keepalive-setup|keepalive|grade"; finish 2 ;;
 esac
